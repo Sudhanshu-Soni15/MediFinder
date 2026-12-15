@@ -1,16 +1,67 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions"%>
-<%@ page import="com.medifinder.dao.UserDAO,com.medifinder.dao.PharmacyDAO,com.medifinder.dao.MedicineDAO,java.util.*"%>
+<%@ page import="com.medifinder.dao.UserDAO,com.medifinder.dao.PharmacyDAO,com.medifinder.dao.MedicineDAO,java.util.*,java.net.URLEncoder,java.nio.charset.StandardCharsets"%>
 <%
   if (!"ADMIN".equals(session.getAttribute("role"))) {
     response.sendRedirect("admin_login.jsp");
     return;
   }
 
+  String deleteUserId = request.getParameter("deleteUserId");
+  String deletePharmacyId = request.getParameter("deletePharmacyId");
+  String deleteMedicineId = request.getParameter("deleteMedicineId");
+  String flashMessage = request.getParameter("message");
+  String flashMessageType = request.getParameter("messageType");
+
   UserDAO userDAO = new UserDAO();
   PharmacyDAO pharmacyDAO = new PharmacyDAO();
   MedicineDAO medicineDAO = new MedicineDAO();
+
+  if (deleteUserId != null && !deleteUserId.trim().isEmpty()) {
+    try {
+      boolean deleted = userDAO.deleteUser(Integer.parseInt(deleteUserId.trim()));
+      String message = deleted ? "User deleted successfully" : "Could not delete user";
+      String type = deleted ? "success" : "error";
+      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode(message, StandardCharsets.UTF_8.name())
+          + "&messageType=" + URLEncoder.encode(type, StandardCharsets.UTF_8.name()));
+      return;
+    } catch (Exception e) {
+      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode("Failed to delete user", StandardCharsets.UTF_8.name())
+          + "&messageType=" + URLEncoder.encode("error", StandardCharsets.UTF_8.name()));
+      return;
+    }
+  }
+
+  if (deletePharmacyId != null && !deletePharmacyId.trim().isEmpty()) {
+    try {
+      boolean deleted = pharmacyDAO.deletePharmacy(Integer.parseInt(deletePharmacyId.trim()));
+      String message = deleted ? "Pharmacy deleted successfully" : "Could not delete pharmacy";
+      String type = deleted ? "success" : "error";
+      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode(message, StandardCharsets.UTF_8.name())
+          + "&messageType=" + URLEncoder.encode(type, StandardCharsets.UTF_8.name()));
+      return;
+    } catch (Exception e) {
+      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode("Failed to delete pharmacy", StandardCharsets.UTF_8.name())
+          + "&messageType=" + URLEncoder.encode("error", StandardCharsets.UTF_8.name()));
+      return;
+    }
+  }
+
+  if (deleteMedicineId != null && !deleteMedicineId.trim().isEmpty()) {
+    try {
+      boolean deleted = medicineDAO.deleteMedicine(Integer.parseInt(deleteMedicineId.trim()));
+      String message = deleted ? "Medicine deleted successfully" : "Could not delete medicine";
+      String type = deleted ? "success" : "error";
+      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode(message, StandardCharsets.UTF_8.name())
+          + "&messageType=" + URLEncoder.encode(type, StandardCharsets.UTF_8.name()));
+      return;
+    } catch (Exception e) {
+      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode("Failed to delete medicine", StandardCharsets.UTF_8.name())
+          + "&messageType=" + URLEncoder.encode("error", StandardCharsets.UTF_8.name()));
+      return;
+    }
+  }
 
   List<Map<String, String>> users = userDAO.getAllUsers();
   List<Map<String, String>> pharmacies = pharmacyDAO.getAllPharmacies();
@@ -31,6 +82,8 @@
   request.setAttribute("users", users);
   request.setAttribute("pharmacies", pharmacies);
   request.setAttribute("pharmacyMedicines", pharmacyMedicines);
+  request.setAttribute("flashMessage", flashMessage);
+  request.setAttribute("flashMessageType", flashMessageType);
 %>
 <!doctype html>
 <html lang="en">
@@ -79,6 +132,22 @@
     .mono {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     }
+    .modal-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .modal-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-card-hidden {
+      opacity: 0;
+      transform: translateY(0.75rem) scale(0.95);
+    }
+    .modal-card-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   </style>
 </head>
 <body class="text-ink">
@@ -123,6 +192,12 @@
               </div>
             </div>
 
+            <c:if test="${not empty flashMessage}">
+              <div class="mt-6 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-soft ${flashMessageType eq 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}">
+                <c:out value="${flashMessage}" />
+              </div>
+            </c:if>
+
             <div class="mt-10 grid gap-8 lg:grid-cols-2">
               <!-- Users table -->
               <div class="glass rounded-3xl p-5 shadow-soft sm:p-6">
@@ -145,10 +220,14 @@
                           <th class="px-4 py-3">Role</th>
                           <th class="px-4 py-3">Lat</th>
                           <th class="px-4 py-3">Lng</th>
+                          <th class="px-4 py-3">Actions</th>
                         </tr>
                       </thead>
                       <tbody class="divide-y divide-slate-200">
                         <c:forEach var="u" items="${users}">
+                          <c:url var="deleteUserUrl" value="/admin_panel.jsp">
+                            <c:param name="deleteUserId" value="${u.user_id}" />
+                          </c:url>
                           <tr class="hover:bg-orange-50/50">
                             <td class="px-4 py-3 mono text-slate-700"><c:out value="${u.user_id}" /></td>
                             <td class="px-4 py-3 font-semibold text-ink"><c:out value="${u.name}" /></td>
@@ -157,11 +236,22 @@
                             <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700"><c:out value="${u.role}" /></span></td>
                             <td class="px-4 py-3 mono text-slate-700"><c:out value="${u.latitude}" /></td>
                             <td class="px-4 py-3 mono text-slate-700"><c:out value="${u.longitude}" /></td>
+                            <td class="px-4 py-3">
+                              <a href="${deleteUserUrl}" data-delete-type="User" data-delete-name="<c:out value='${u.name}' />" data-delete-url="<c:out value='${deleteUserUrl}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
+                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                  <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                                  <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                  <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                                </svg>
+                                Delete
+                              </a>
+                            </td>
                           </tr>
                         </c:forEach>
                         <c:if test="${empty users}">
                           <tr>
-                            <td class="px-4 py-6 text-center text-slate-500" colspan="7">No users found.</td>
+                            <td class="px-4 py-6 text-center text-slate-500" colspan="8">No users found.</td>
                           </tr>
                         </c:if>
                       </tbody>
@@ -177,6 +267,9 @@
 
                 <div class="mt-5 space-y-4">
                   <c:forEach var="p" items="${pharmacies}">
+                    <c:url var="deletePharmacyUrl" value="/admin_panel.jsp">
+                      <c:param name="deletePharmacyId" value="${p.pharmacy_id}" />
+                    </c:url>
                     <div class="rounded-3xl border border-slate-200 bg-white/80 p-5">
                       <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
@@ -189,6 +282,15 @@
                             <span class="rounded-full bg-slate-100 px-3 py-1 mono">Lng: <c:out value="${p.longitude}" /></span>
                           </div>
                         </div>
+                        <a href="${deletePharmacyUrl}" data-delete-type="Pharmacy" data-delete-name="<c:out value='${p.name}' />" data-delete-url="<c:out value='${deletePharmacyUrl}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
+                          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                          </svg>
+                          Delete Pharmacy
+                        </a>
                       </div>
 
                       <c:set var="pEmail" value="${p.email}" />
@@ -203,20 +305,34 @@
                                 <th class="px-4 py-3">Price</th>
                                 <th class="px-4 py-3">Stock</th>
                                 <th class="px-4 py-3">Rating</th>
+                                <th class="px-4 py-3">Actions</th>
                               </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-200">
                               <c:forEach var="m" items="${meds}">
+                                <c:url var="deleteMedicineUrl" value="/admin_panel.jsp">
+                                  <c:param name="deleteMedicineId" value="${m.id}" />
+                                </c:url>
                                 <tr class="hover:bg-orange-50/50">
                                   <td class="px-4 py-3 font-semibold text-ink"><c:out value="${m.name}" /></td>
                                   <td class="px-4 py-3 mono text-slate-700"><c:out value="${m.price}" /></td>
                                   <td class="px-4 py-3 mono text-slate-700"><c:out value="${m.stock}" /></td>
                                   <td class="px-4 py-3 mono text-slate-700"><c:out value="${m.rating}" /></td>
+                                  <td class="px-4 py-3">
+                                    <a href="${deleteMedicineUrl}" data-delete-type="Medicine" data-delete-name="<c:out value='${m.name}' />" data-delete-url="<c:out value='${deleteMedicineUrl}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center rounded-xl border border-red-200 bg-red-50 p-2 text-red-600 transition hover:border-red-300 hover:bg-red-100" title="Delete medicine" aria-label="Delete medicine">
+                                      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                        <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                                        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                        <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                                      </svg>
+                                    </a>
+                                  </td>
                                 </tr>
                               </c:forEach>
                               <c:if test="${empty meds}">
                                 <tr>
-                                  <td class="px-4 py-4 text-center text-slate-500" colspan="4">No medicines found for this pharmacy.</td>
+                                  <td class="px-4 py-4 text-center text-slate-500" colspan="5">No medicines found for this pharmacy.</td>
                                 </tr>
                               </c:if>
                             </tbody>
@@ -241,6 +357,149 @@
 
     <jsp:include page="/includes/footer.jsp" />
   </div>
+
+  <!-- Reusable delete confirmation modal -->
+  <div id="deleteModal" class="fixed inset-0 z-50 flex items-center justify-center px-4 py-6 transition-opacity duration-200 ease-out modal-hidden" aria-hidden="true">
+    <div id="deleteModalOverlay" class="absolute inset-0 bg-slate-950/55 backdrop-blur-sm"></div>
+    <div id="deleteModalCard" class="glass relative z-10 w-full max-w-md rounded-3xl p-6 shadow-soft transition duration-200 ease-out modal-card-hidden sm:p-7" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" aria-describedby="deleteModalDescription">
+      <!-- Modal header -->
+      <div class="flex items-start gap-4">
+        <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-100 via-red-100 to-pink-100 text-red-600 shadow-sm">
+          <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 9v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-xs font-semibold uppercase tracking-[0.24em] text-red-500">Confirm Action</p>
+          <h3 id="deleteModalTitle" class="mt-2 text-2xl font-bold text-ink">Delete Item</h3>
+          <p id="deleteModalDescription" class="mt-2 text-sm leading-6 text-slate-600">
+            Are you sure you want to delete this item?
+          </p>
+        </div>
+      </div>
+
+      <!-- Modal details -->
+      <div class="mt-5 rounded-2xl border border-orange-100 bg-orange-50/80 px-4 py-3">
+        <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Selected</p>
+        <p id="deleteModalName" class="mt-2 break-words text-sm font-semibold text-ink">Item</p>
+        <p class="mt-3 text-sm text-red-600">This action cannot be undone.</p>
+      </div>
+
+      <!-- Modal actions -->
+      <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <button id="deleteModalCancel" type="button" class="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white/85 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-white">
+          Cancel
+        </button>
+        <a id="deleteModalConfirm" href="#" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
+          Delete
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const modal = document.getElementById("deleteModal");
+      const overlay = document.getElementById("deleteModalOverlay");
+      const card = document.getElementById("deleteModalCard");
+      const title = document.getElementById("deleteModalTitle");
+      const description = document.getElementById("deleteModalDescription");
+      const nameNode = document.getElementById("deleteModalName");
+      const cancelButton = document.getElementById("deleteModalCancel");
+      const confirmButton = document.getElementById("deleteModalConfirm");
+      const focusableSelector = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+      let previousActiveElement = null;
+
+      function getFocusableElements() {
+        return Array.prototype.slice.call(modal.querySelectorAll(focusableSelector))
+          .filter(function (element) {
+            return element.offsetParent !== null;
+          });
+      }
+
+      function trapFocus(event) {
+        if (event.key !== "Tab") {
+          return;
+        }
+
+        const focusableElements = getFocusableElements();
+        if (!focusableElements.length) {
+          event.preventDefault();
+          return;
+        }
+
+        const firstElement = focusableElements[0];
+        const lastElement = focusableElements[focusableElements.length - 1];
+
+        if (event.shiftKey && document.activeElement === firstElement) {
+          event.preventDefault();
+          lastElement.focus();
+        } else if (!event.shiftKey && document.activeElement === lastElement) {
+          event.preventDefault();
+          firstElement.focus();
+        }
+      }
+
+      function closeDeleteModal() {
+        modal.classList.remove("modal-visible");
+        modal.classList.add("modal-hidden");
+        card.classList.remove("modal-card-visible");
+        card.classList.add("modal-card-hidden");
+        modal.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("overflow-hidden");
+        document.removeEventListener("keydown", handleKeydown);
+
+        if (previousActiveElement && typeof previousActiveElement.focus === "function") {
+          previousActiveElement.focus();
+        }
+      }
+
+      function handleKeydown(event) {
+        if (event.key === "Escape") {
+          closeDeleteModal();
+          return;
+        }
+        trapFocus(event);
+      }
+
+      // Reusable modal opener for all admin delete actions.
+      window.openDeleteModal = function (type, name, deleteUrl) {
+        const safeType = type || "Item";
+        const safeName = name && name.trim() ? name.trim() : safeType;
+
+        previousActiveElement = document.activeElement;
+        title.textContent = "Delete " + safeType;
+        description.textContent = "Are you sure you want to delete this " + safeType.toLowerCase() + "?";
+        nameNode.textContent = safeName;
+        confirmButton.setAttribute("href", deleteUrl);
+
+        modal.classList.remove("modal-hidden");
+        modal.classList.add("modal-visible");
+        card.classList.remove("modal-card-hidden");
+        card.classList.add("modal-card-visible");
+        modal.setAttribute("aria-hidden", "false");
+        document.body.classList.add("overflow-hidden");
+        document.addEventListener("keydown", handleKeydown);
+
+        window.setTimeout(function () {
+          cancelButton.focus();
+        }, 20);
+      };
+
+      // Reads modal data from the clicked delete trigger.
+      window.openDeleteModalFromTrigger = function (trigger) {
+        openDeleteModal(
+          trigger.getAttribute("data-delete-type"),
+          trigger.getAttribute("data-delete-name"),
+          trigger.getAttribute("data-delete-url")
+        );
+      };
+
+      overlay.addEventListener("click", closeDeleteModal);
+      cancelButton.addEventListener("click", closeDeleteModal);
+    })();
+  </script>
 </body>
 </html>
-

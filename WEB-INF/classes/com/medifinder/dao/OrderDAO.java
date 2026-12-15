@@ -5,6 +5,9 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,6 +16,8 @@ import java.util.Map;
 public class OrderDAO {
     private static final String ORDERS_TABLE = "public.mf_orders";
     private static final String ORDER_ITEMS_TABLE = "public.mf_order_items";
+    private static final DateTimeFormatter ORDER_TIME_FORMATTER =
+            DateTimeFormatter.ofPattern("dd MMM yyyy '•' h:mm a", Locale.ENGLISH);
 
     public void ensureTables() {
         String ordersSql = "CREATE TABLE IF NOT EXISTS " + ORDERS_TABLE + " ("
@@ -212,10 +217,12 @@ public class OrderDAO {
     ensureTables();
     List<Map<String, Object>> orders = new ArrayList<Map<String, Object>>();
 
-    String ordersSql = "SELECT order_id, user_email, user_name, pharmacy_name, pharmacy_email, "
-            + "delivery_type, pickup_time, address, delivery_time, delivery_charge, payment_method, "
-            + "payment_status, status, total_price "
-            + "FROM " + ORDERS_TABLE + " WHERE pharmacy_email = ? ORDER BY created_at DESC";
+    String ordersSql = "SELECT o.order_id, o.user_email, o.user_name, o.pharmacy_name, o.pharmacy_email, "
+            + "o.delivery_type, o.pickup_time, o.address, o.delivery_time, o.delivery_charge, o.payment_method, "
+            + "o.payment_status, o.status, o.total_price, o.created_at, COALESCE(u.phone, '') AS customer_phone "
+            + "FROM " + ORDERS_TABLE + " o "
+            + "LEFT JOIN public.users u ON u.email = o.user_email "
+            + "WHERE o.pharmacy_email = ? ORDER BY o.created_at DESC";
 
     String itemsSql = "SELECT medicine_id, name, strip_info, tablets_per_strip, quantity, price "
             + "FROM " + ORDER_ITEMS_TABLE + " WHERE order_id = ?";
@@ -243,6 +250,9 @@ public class OrderDAO {
                 order.put("paymentStatus", value(orderResult, "payment_status"));
                 order.put("status", value(orderResult, "status"));
                 order.put("totalPrice", value(orderResult, "total_price"));
+                order.put("customerPhone", value(orderResult, "customer_phone"));
+                order.put("createdAt", value(orderResult, "created_at"));
+                order.put("createdAtDisplay", formatTimestamp(orderResult, "created_at"));
 
                 List<Map<String, String>> items = new ArrayList<Map<String, String>>();
                 itemsStatement.setString(1, orderId);
@@ -295,6 +305,11 @@ public boolean updateOrderStatus(String orderId, String pharmacyEmail, String ne
     private String value(ResultSet resultSet, String column) throws SQLException {
         String value = resultSet.getString(column);
         return value == null ? "" : value;
+    }
+
+    private String formatTimestamp(ResultSet resultSet, String column) throws SQLException {
+        Timestamp timestamp = resultSet.getTimestamp(column);
+        return timestamp == null ? "" : timestamp.toLocalDateTime().format(ORDER_TIME_FORMATTER);
     }
 
     private String value(Map<String, String> map, String key) {

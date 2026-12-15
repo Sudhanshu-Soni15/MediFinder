@@ -1,6 +1,15 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
 <%@ page import="com.medifinder.dao.UserDAO"%>
+<%!
+private boolean isRepeatedDigitPhone(String phone) {
+    return phone != null && phone.matches("^(\\d)\\1{9}$");
+}
+
+private boolean isValidPassword(String password) {
+    return password != null && password.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$");
+}
+%>
 <%
 if (session.getAttribute("userEmail") != null) {
     response.sendRedirect("home.jsp");
@@ -14,6 +23,8 @@ String password       = request.getParameter("password");
 String confirmPassword = request.getParameter("confirmPassword");
 String error = null;
 boolean isPost = "POST".equalsIgnoreCase(request.getMethod());
+String fullNamePattern = "^[A-Za-z ]+$";
+String indianMobilePattern = "^[6-9][0-9]{9}$";
 
 fullName       = fullName == null ? "" : fullName.trim();
 email          = email == null ? "" : email.trim();
@@ -25,12 +36,16 @@ if (isPost) {
     if (fullName.isEmpty() || email.isEmpty() || phoneNumber.isEmpty()
             || password.isEmpty() || confirmPassword.isEmpty()) {
         error = "All fields are required.";
-    } else if (!phoneNumber.matches("\\d{10}")) {
-        error = "Phone number must be 10 digits.";
-    } else if (password.length() < 6) {
-        error = "Password must be at least 6 characters.";
+    } else if (!fullName.matches(fullNamePattern)) {
+        error = "Enter valid full name";
+    } else if (isRepeatedDigitPhone(phoneNumber)) {
+        error = "Invalid phone number";
+    } else if (!phoneNumber.matches(indianMobilePattern)) {
+        error = "Enter valid Indian mobile number";
+    } else if (!isValidPassword(password)) {
+        error = "Password must contain at least 8 characters, one uppercase letter, one lowercase letter, and one number.";
     } else if (!password.equals(confirmPassword)) {
-        error = "Confirm password must match.";
+        error = "Passwords do not match.";
     } else {
         UserDAO userDAO = new UserDAO();
         String registeredName = userDAO.registerUser(fullName, email, phoneNumber, password);
@@ -151,6 +166,7 @@ request.setAttribute("signupPhoneNumber", phoneNumber);
               <div>
                 <label for="fullName" class="mb-2 block text-sm font-semibold text-ink">Full Name</label>
                 <input id="fullName" name="fullName" type="text" value="<c:out value='${signupFullName}' />" placeholder="Enter your full name" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                <p id="fullNameError" class="mt-2 hidden text-xs text-red-500"></p>
               </div>
 
               <div class="grid gap-5 sm:grid-cols-2">
@@ -161,19 +177,56 @@ request.setAttribute("signupPhoneNumber", phoneNumber);
 
                 <div>
                   <label for="phoneNumber" class="mb-2 block text-sm font-semibold text-ink">Phone Number</label>
-                  <input id="phoneNumber" name="phoneNumber" type="tel" value="<c:out value='${signupPhoneNumber}' />" placeholder="10-digit mobile number" pattern="[0-9]{10}" maxlength="10" inputmode="numeric" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                  <input id="phoneNumber" name="phoneNumber" type="tel" value="<c:out value='${signupPhoneNumber}' />" placeholder="10-digit mobile number" pattern="[6-9][0-9]{9}" maxlength="10" inputmode="numeric" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                  <p id="phoneNumberError" class="mt-2 hidden text-xs text-red-500"></p>
                 </div>
               </div>
 
               <div class="grid gap-5 sm:grid-cols-2">
                 <div>
                   <label for="password" class="mb-2 block text-sm font-semibold text-ink">Password</label>
-                  <input id="password" name="password" type="password" placeholder="Minimum 6 characters" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                  <div class="relative">
+                    <input id="password" name="password" type="password" placeholder="Use 8+ chars with Aa1" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 pr-12 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                    <button id="passwordToggle" type="button" aria-label="Show password" class="absolute inset-y-0 right-3 inline-flex items-center justify-center text-slate-400 transition hover:text-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200 rounded-xl">
+                      <svg data-icon="show" class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" />
+                      </svg>
+                      <svg data-icon="hide" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M3 3 21 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        <path d="M10.6 10.7A3 3 0 0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M9.9 5.1A11 11 0 0 1 12 5c6.4 0 10 7 10 7a17.4 17.4 0 0 1-4 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M6.2 6.2A17.2 17.2 0 0 0 2 12s3.6 7 10 7c1.8 0 3.4-.5 4.8-1.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </button>
+                  </div>
+                  <div class="mt-2">
+                    <div class="h-2 overflow-hidden rounded-full bg-slate-200">
+                      <div id="passwordStrengthBar" class="h-full w-0 rounded-full bg-red-400 transition-all duration-300 ease-out"></div>
+                    </div>
+                    <p id="passwordStrengthText" class="mt-2 text-xs text-slate-500">Use at least 8 characters with uppercase, lowercase, and a number.</p>
+                  </div>
+                  <p id="passwordError" class="mt-2 hidden text-xs text-red-500"></p>
                 </div>
 
                 <div>
                   <label for="confirmPassword" class="mb-2 block text-sm font-semibold text-ink">Confirm Password</label>
-                  <input id="confirmPassword" name="confirmPassword" type="password" placeholder="Confirm your password" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                  <div class="relative">
+                    <input id="confirmPassword" name="confirmPassword" type="password" placeholder="Re-enter your password" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 pr-12 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                    <button id="confirmPasswordToggle" type="button" aria-label="Show confirm password" class="absolute inset-y-0 right-3 inline-flex items-center justify-center text-slate-400 transition hover:text-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-200 rounded-xl">
+                      <svg data-icon="show" class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8" />
+                      </svg>
+                      <svg data-icon="hide" class="hidden h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M3 3 21 21" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        <path d="M10.6 10.7A3 3 0 0 0 14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M9.9 5.1A11 11 0 0 1 12 5c6.4 0 10 7 10 7a17.4 17.4 0 0 1-4 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M6.2 6.2A17.2 17.2 0 0 0 2 12s3.6 7 10 7c1.8 0 3.4-.5 4.8-1.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                      </svg>
+                    </button>
+                  </div>
+                  <p id="confirmPasswordError" class="mt-2 hidden text-xs text-red-500"></p>
                 </div>
               </div>
 
@@ -202,28 +255,201 @@ request.setAttribute("signupPhoneNumber", phoneNumber);
       const phoneNumberInput = document.getElementById("phoneNumber");
       const passwordInput = document.getElementById("password");
       const confirmPasswordInput = document.getElementById("confirmPassword");
+      const passwordToggle = document.getElementById("passwordToggle");
+      const confirmPasswordToggle = document.getElementById("confirmPasswordToggle");
+      const passwordStrengthBar = document.getElementById("passwordStrengthBar");
+      const passwordStrengthText = document.getElementById("passwordStrengthText");
       const submitButton = document.getElementById("signupSubmitBtn");
+      const fullNameError = document.getElementById("fullNameError");
+      const phoneNumberError = document.getElementById("phoneNumberError");
+      const passwordError = document.getElementById("passwordError");
+      const confirmPasswordError = document.getElementById("confirmPasswordError");
+      const touchedFields = {
+        fullName: false,
+        phoneNumber: false,
+        password: false,
+        confirmPassword: false
+      };
+      let submitAttempted = false;
+      const repeatedDigitPattern = /^(\d)\1{9}$/;
+      const fullNamePattern = /^[A-Za-z ]+$/;
+      const indianMobilePattern = /^[6-9][0-9]{9}$/;
+      const passwordRulePattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
+      const defaultInputClasses = ["border-slate-200", "bg-slate-50", "focus:border-orange-300", "focus:ring-orange-100"];
+      const invalidInputClasses = ["border-red-300", "bg-red-50", "focus:border-red-300", "focus:ring-red-100"];
 
       function sanitizePhoneNumber() {
         phoneNumberInput.value = phoneNumberInput.value.replace(/\D/g, "").slice(0, 10);
       }
 
-      function updateSubmitState() {
+      function setFieldError(input, errorElement, message) {
+        errorElement.textContent = message || "";
+        errorElement.classList.toggle("hidden", !message);
+
+        defaultInputClasses.forEach(function (className) {
+          input.classList.toggle(className, !message);
+        });
+        invalidInputClasses.forEach(function (className) {
+          input.classList.toggle(className, !!message);
+        });
+      }
+
+      function validateFullName() {
+        const value = fullNameInput.value.trim();
+
+        if (value === "") {
+          return (submitAttempted || touchedFields.fullName) ? "Full name is required." : "";
+        }
+
+        if (!fullNamePattern.test(value)) {
+          return "Enter valid full name";
+        }
+
+        return "";
+      }
+
+      function validatePhoneNumber() {
         sanitizePhoneNumber();
+        const value = phoneNumberInput.value.trim();
+
+        if (value === "") {
+          return (submitAttempted || touchedFields.phoneNumber) ? "Phone number is required." : "";
+        }
+
+        if (repeatedDigitPattern.test(value)) {
+          return "Invalid phone number";
+        }
+
+        if (!indianMobilePattern.test(value)) {
+          return "Enter valid Indian mobile number";
+        }
+
+        return "";
+      }
+
+      function validatePassword() {
+        const value = passwordInput.value;
+
+        if (value === "") {
+          return (submitAttempted || touchedFields.password) ? "Password is required." : "";
+        }
+
+        if (!passwordRulePattern.test(value)) {
+          return "Password must contain at least 8 characters, one uppercase letter, one lowercase letter, and one number.";
+        }
+
+        return "";
+      }
+
+      function validateConfirmPassword() {
+        const value = confirmPasswordInput.value;
+
+        if (value === "") {
+          return (submitAttempted || touchedFields.confirmPassword) ? "Confirm password is required." : "";
+        }
+
+        if (passwordInput.value !== "" && value !== passwordInput.value) {
+          return "Passwords do not match.";
+        }
+
+        return "";
+      }
+
+      // Evaluates password quality for the realtime strength UI.
+      function getPasswordStrength(value) {
+        let score = 0;
+        if (value.length >= 8) score += 1;
+        if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score += 1;
+        if (/\d/.test(value)) score += 1;
+        if (value.length >= 12) score += 1;
+
+        if (!value) {
+          return { width: "0%", label: "Use at least 8 characters with uppercase, lowercase, and a number.", barClass: "bg-slate-300", textClass: "text-slate-500" };
+        }
+
+        if (!passwordRulePattern.test(value) || score <= 2) {
+          return { width: "33%", label: "Weak", barClass: "bg-red-400", textClass: "text-red-500" };
+        }
+
+        if (value.length >= 12 && score === 4) {
+          return { width: "100%", label: "Strong", barClass: "bg-emerald-500", textClass: "text-emerald-600" };
+        }
+
+        return { width: "66%", label: "Medium", barClass: "bg-amber-400", textClass: "text-amber-600" };
+      }
+
+      // Updates the strength bar and label as the user types.
+      function updatePasswordStrength() {
+        const strength = getPasswordStrength(passwordInput.value);
+        passwordStrengthBar.className = "h-full rounded-full transition-all duration-300 ease-out " + strength.barClass;
+        passwordStrengthBar.style.width = strength.width;
+        passwordStrengthText.textContent = strength.label;
+        passwordStrengthText.className = "mt-2 text-xs " + strength.textClass;
+      }
+
+      // Toggles visibility for password inputs and swaps eye icons.
+      function bindPasswordToggle(button, input, hiddenLabel, visibleLabel) {
+        button.addEventListener("click", function () {
+          const showing = input.type === "text";
+          input.type = showing ? "password" : "text";
+          button.setAttribute("aria-label", showing ? hiddenLabel : visibleLabel);
+          button.querySelector('[data-icon="show"]').classList.toggle("hidden", !showing);
+          button.querySelector('[data-icon="hide"]').classList.toggle("hidden", showing);
+        });
+      }
+
+      function updateSubmitState() {
+        const nameMessage = validateFullName();
+        const phoneMessage = validatePhoneNumber();
+        const passwordMessage = validatePassword();
+        const confirmPasswordMessage = validateConfirmPassword();
+
+        setFieldError(fullNameInput, fullNameError, nameMessage);
+        setFieldError(phoneNumberInput, phoneNumberError, phoneMessage);
+        setFieldError(passwordInput, passwordError, passwordMessage);
+        setFieldError(confirmPasswordInput, confirmPasswordError, confirmPasswordMessage);
+        updatePasswordStrength();
+
         submitButton.disabled =
           fullNameInput.value.trim() === "" ||
           emailInput.value.trim() === "" ||
           phoneNumberInput.value.trim() === "" ||
           passwordInput.value === "" ||
-          confirmPasswordInput.value === "";
+          confirmPasswordInput.value === "" ||
+          !!nameMessage ||
+          !!phoneMessage ||
+          !!passwordMessage ||
+          !!confirmPasswordMessage;
       }
 
-      fullNameInput.addEventListener("input", updateSubmitState);
+      function bindValidation(input, fieldKey) {
+        input.addEventListener("input", function () {
+          touchedFields[fieldKey] = true;
+          updateSubmitState();
+        });
+
+        input.addEventListener("blur", function () {
+          touchedFields[fieldKey] = true;
+          updateSubmitState();
+        });
+      }
+
+      bindValidation(fullNameInput, "fullName");
+      bindValidation(phoneNumberInput, "phoneNumber");
+      bindValidation(passwordInput, "password");
+      bindValidation(confirmPasswordInput, "confirmPassword");
+      bindPasswordToggle(passwordToggle, passwordInput, "Show password", "Hide password");
+      bindPasswordToggle(confirmPasswordToggle, confirmPasswordInput, "Show confirm password", "Hide confirm password");
       emailInput.addEventListener("input", updateSubmitState);
-      phoneNumberInput.addEventListener("input", updateSubmitState);
-      passwordInput.addEventListener("input", updateSubmitState);
-      confirmPasswordInput.addEventListener("input", updateSubmitState);
-      form.addEventListener("submit", updateSubmitState);
+      emailInput.addEventListener("blur", updateSubmitState);
+      form.addEventListener("submit", function (event) {
+        submitAttempted = true;
+        updateSubmitState();
+
+        if (submitButton.disabled) {
+          event.preventDefault();
+        }
+      });
       updateSubmitState();
     })();
   </script>

@@ -22,18 +22,23 @@
     </servlet>
 
     <servlet>
-    <servlet-name>SetLocationServlet</servlet-name>
-    <servlet-class>com.medifinder.servlet.SetLocationServlet</servlet-class>
-</servlet>
-
-<servlet-mapping>
-    <servlet-name>SetLocationServlet</servlet-name>
-    <url-pattern>/set-location</url-pattern>
-</servlet-mapping>
+        <servlet-name>SetLocationServlet</servlet-name>
+        <servlet-class>com.medifinder.servlet.SetLocationServlet</servlet-class>
+    </servlet>
 
     <servlet>
         <servlet-name>MedicineDetailsServlet</servlet-name>
         <servlet-class>com.medifinder.servlet.MedicineDetailsServlet</servlet-class>
+    </servlet>
+
+    <servlet>
+        <servlet-name>GoogleLoginServlet</servlet-name>
+        <servlet-class>com.medifinder.servlet.GoogleLoginServlet</servlet-class>
+    </servlet>
+
+    <servlet>
+        <servlet-name>CompleteProfileServlet</servlet-name>
+        <servlet-class>com.medifinder.servlet.CompleteProfileServlet</servlet-class>
     </servlet>
 
     <servlet-mapping>
@@ -42,8 +47,23 @@
     </servlet-mapping>
 
     <servlet-mapping>
+        <servlet-name>SetLocationServlet</servlet-name>
+        <url-pattern>/set-location</url-pattern>
+    </servlet-mapping>
+
+    <servlet-mapping>
         <servlet-name>MedicineDetailsServlet</servlet-name>
         <url-pattern>/MedicineDetailsServlet</url-pattern>
+    </servlet-mapping>
+
+    <servlet-mapping>
+        <servlet-name>GoogleLoginServlet</servlet-name>
+        <url-pattern>/google-login</url-pattern>
+    </servlet-mapping>
+
+    <servlet-mapping>
+        <servlet-name>CompleteProfileServlet</servlet-name>
+        <url-pattern>/complete-profile</url-pattern>
     </servlet-mapping>
 
 </web-app>

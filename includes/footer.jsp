@@ -72,7 +72,7 @@
           <a href="#" class="hover:text-white">How It Works</a>
           <a href="#" class="hover:text-white">Pricing</a>
           <a href="login.jsp" class="hover:text-white">Login</a>
-          <a href="register.jsp" class="hover:text-white">Create Account</a>
+          <a href="signup.jsp" class="hover:text-white">Create Account</a>
         </div>
       </div>
 

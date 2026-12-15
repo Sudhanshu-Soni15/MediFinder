@@ -24,10 +24,15 @@ if (isPost) {
         error = "Email and password are required.";
     } else {
         UserDAO userDAO = new UserDAO();
-        String[] userResult = userDAO.loginUser(email, password);
+        String[] userResult = null;
+        try {
+            userResult = userDAO.loginUser(email, password);
+        } catch (IllegalArgumentException ex) {
+            error = ex.getMessage();
+        }
 
         String[] result = userResult;
-        if (result == null) {
+        if (error == null && result == null) {
             // Try pharmacy login
             PharmacyDAO pharmacyDAO = new PharmacyDAO();
             result = pharmacyDAO.loginPharmacy(email, password);
@@ -39,6 +44,10 @@ if (isPost) {
             session.setAttribute("userEmail", email);
             session.setAttribute("userName", name);
             session.setAttribute("role", role);
+            session.setAttribute("loginType", "password");
+            if (result.length > 2) {
+                session.setAttribute("userId", result[2]);
+            }
 
             if ("PHARMACY".equals(role)) {
                 response.sendRedirect("pharmacy_dashboard.jsp");
@@ -46,7 +55,7 @@ if (isPost) {
                 response.sendRedirect("home.jsp");
             }
             return;
-        } else {
+        } else if (error == null) {
             error = "Invalid email or password.";
         }
     }
@@ -66,6 +75,7 @@ request.setAttribute("loginEmail", email);
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Spectral:ital,wght@0,400;0,600;1,600&display=swap" rel="stylesheet" />
 
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script>
     tailwind.config = {
       theme: {
@@ -126,17 +136,22 @@ request.setAttribute("loginEmail", email);
               <p class="mt-3 text-sm text-slate-600 sm:text-base">Login to continue</p>
             </div>
 
-            <div class="mt-8">
-              <button type="button" onclick="alert('Google login coming soon!')" class="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50">
-                <svg class="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#4285F4" d="M21.805 10.023h-9.18v3.955h5.268c-.227 1.272-.954 2.35-2.04 3.073v2.555h3.3c1.933-1.78 3.052-4.404 3.052-7.53 0-.67-.06-1.313-.17-1.953z" />
-                  <path fill="#34A853" d="M12.625 22c2.767 0 5.088-.916 6.784-2.394l-3.3-2.555c-.916.614-2.087.98-3.484.98-2.678 0-4.948-1.808-5.758-4.24H3.457v2.636A10.243 10.243 0 0 0 12.625 22z" />
-                  <path fill="#FBBC05" d="M6.867 13.79a6.141 6.141 0 0 1 0-3.58V7.573H3.457a10.243 10.243 0 0 0 0 8.855z" />
-                  <path fill="#EA4335" d="M12.625 5.97c1.5 0 2.848.516 3.907 1.53l2.93-2.93C17.708 2.94 15.388 2 12.625 2A10.243 10.243 0 0 0 3.457 7.573l3.41 2.636c.81-2.432 3.08-4.24 5.758-4.24z" />
-                </svg>
-                Continue with Google
-              </button>
-            </div>
+            <div id="g_id_onload"
+              data-client_id="831999247930-a79mpg2nupoa829ckfvi0t3vfhsio9bl.apps.googleusercontent.com"
+              data-callback="handleGoogleLogin">
+              </div>
+
+            <div class="flex justify-center">
+            <div class="g_id_signin"
+                data-type="standard"
+                data-shape="pill"
+                data-theme="outline"
+                data-text="continue_with"
+                data-size="large"
+                data-logo_alignment="left"
+                data-width="320">
+              </div>
+             </div>
 
             <div class="my-6 flex items-center gap-4">
               <div class="h-px flex-1 bg-slate-200"></div>
@@ -201,6 +216,41 @@ request.setAttribute("loginEmail", email);
       updateSubmitState();
     })();
   </script>
+
+  <script>
+  async function handleGoogleLogin(response) {
+      console.log("Google Response:", response);
+
+      const idToken = response.credential;
+
+      console.log("JWT Token:", idToken);
+
+      try {
+          const fetchResponse = await fetch("google-login", {
+              method: "POST",
+              headers: {
+                  "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                  token: idToken
+              })
+          });
+
+          const serverResponse = await fetchResponse.json();
+
+          console.log("Server Response:", serverResponse);
+
+          if (!fetchResponse.ok || !serverResponse.success) {
+              throw new Error(serverResponse.message || "Failed to login using Google.");
+          }
+
+          window.location.href = serverResponse.redirect;
+      } catch (error) {
+          console.error("Google login error:", error);
+          alert(error.message || "Something went wrong!");
+      }
+  }
+</script>
 </body>
 
 </html>

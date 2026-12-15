@@ -357,6 +357,37 @@ public boolean deleteMedicine(String medicineId, String pharmacyEmail) {
     }
 }
 
+public boolean deleteMedicine(int medicineId) {
+    String deleteCartSql = "DELETE FROM public.mf_cart_items WHERE medicine_id = ?";
+    String deleteMedicineSql = "DELETE FROM public.medicines "
+            + "WHERE medicine_id = ? "
+            + "AND NULLIF(TRIM(COALESCE(pharmacy_email, '')), '') IS NOT NULL";
+
+    try (Connection connection = DBConnection.getConnection()) {
+        connection.setAutoCommit(false);
+        try {
+            try (PreparedStatement deleteCart = connection.prepareStatement(deleteCartSql)) {
+                deleteCart.setString(1, String.valueOf(medicineId));
+                deleteCart.executeUpdate();
+            }
+
+            try (PreparedStatement deleteMedicine = connection.prepareStatement(deleteMedicineSql)) {
+                deleteMedicine.setInt(1, medicineId);
+                boolean deleted = deleteMedicine.executeUpdate() > 0;
+                connection.commit();
+                return deleted;
+            }
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(true);
+        }
+    } catch (SQLException e) {
+        throw new IllegalStateException("Failed to delete medicine.", e);
+    }
+}
+
 public void reduceStock(List<Map<String, String>> orderItems) {
     String sql = "UPDATE public.medicines SET stock = GREATEST(0, stock - ?) "
             + "WHERE medicine_id = ? AND pharmacy_email = ?";

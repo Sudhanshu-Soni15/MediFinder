@@ -1,5 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
-<%@ page import="com.medifinder.dao.CartDAO,com.medifinder.dao.OrderDAO,java.net.URLEncoder,java.nio.charset.StandardCharsets,java.util.ArrayList,java.util.LinkedHashMap,java.util.List,java.util.Locale,java.util.Map"%>
+<%@ page import="com.medifinder.dao.CartDAO,com.medifinder.dao.OrderDAO,com.medifinder.dao.PharmacyDAO,java.net.URLEncoder,java.nio.charset.StandardCharsets,java.util.ArrayList,java.util.LinkedHashMap,java.util.List,java.util.Locale,java.util.Map"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
 <%! 
   private String firstNonBlank(String... values) {
@@ -239,6 +239,27 @@ if (isPost) {
 
 double itemsTotal = 0.0;
 String cartPharmacy = cart.isEmpty() ? "" : String.valueOf(cart.get(0).get("pharmacyName"));
+String pharmacyAddress = "";
+String pharmacyPhone = "";
+String pharmacyLatitude = "";
+String pharmacyLongitude = "";
+String pharmacyDirectionsUrl = "";
+
+if (!cartPharmacy.trim().isEmpty()) {
+  try {
+    Map<String, String> pharmacyDetails = new PharmacyDAO().getPharmacyDetails(cartPharmacy);
+    pharmacyAddress = normalize(pharmacyDetails.get("address"), "");
+    pharmacyPhone = normalize(pharmacyDetails.get("phone"), "");
+    pharmacyLatitude = normalize(pharmacyDetails.get("latitude"), "");
+    pharmacyLongitude = normalize(pharmacyDetails.get("longitude"), "");
+    if (!pharmacyLatitude.isEmpty() && !pharmacyLongitude.isEmpty()) {
+      pharmacyDirectionsUrl = "https://www.google.com/maps/search/?api=1&query="
+          + pharmacyLatitude + "," + pharmacyLongitude;
+    }
+  } catch (Exception ignore) {
+  }
+}
+
 int totalStrips = 0;
 int totalTablets = 0;
 
@@ -265,6 +286,11 @@ double finalTotal = itemsTotal + deliveryChargeValue;
 request.setAttribute("cartMessage", cartMessage);
 request.setAttribute("cartMessageType", cartMessageType);
 request.setAttribute("cartPharmacy", cartPharmacy);
+request.setAttribute("pharmacyAddress", pharmacyAddress);
+request.setAttribute("pharmacyPhone", pharmacyPhone);
+request.setAttribute("pharmacyLatitude", pharmacyLatitude);
+request.setAttribute("pharmacyLongitude", pharmacyLongitude);
+request.setAttribute("pharmacyDirectionsUrl", pharmacyDirectionsUrl);
 request.setAttribute("itemsTotalDisplay", String.format(Locale.US, "%.2f", itemsTotal));
 request.setAttribute("deliveryChargeDisplay", String.format(Locale.US, "%.2f", deliveryChargeValue));
 request.setAttribute("finalTotalDisplay", String.format(Locale.US, "%.2f", finalTotal));
@@ -463,13 +489,114 @@ request.setAttribute("selectedDeliveryTime", deliveryTime);
                       </div>
                     </div>
 
-                    <div id="pickupFields" class="rounded-2xl border border-slate-100 bg-white/90 p-5 shadow-sm ${selectedDeliveryType eq 'pickup' ? '' : 'hidden'}">
-                      <label for="pickupTime" class="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Pickup Time</label>
-                      <select id="pickupTime" name="pickupTime" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100">
-                        <option value="30 mins" <c:if test="${selectedPickupTime eq '30 mins'}">selected</c:if>>30 mins</option>
-                        <option value="1 hour" <c:if test="${selectedPickupTime eq '1 hour'}">selected</c:if>>1 hour</option>
-                        <option value="2 hours" <c:if test="${selectedPickupTime eq '2 hours'}">selected</c:if>>2 hours</option>
-                      </select>
+                    <div id="pickupFields" class="rounded-3xl border border-orange-100 bg-gradient-to-br from-white via-orange-50/70 to-white p-5 shadow-soft ${selectedDeliveryType eq 'pickup' ? '' : 'hidden'}">
+                      <div class="flex flex-col gap-5">
+                        <!-- Pickup pharmacy summary -->
+                        <div class="rounded-2xl border border-white/80 bg-white/90 p-4 shadow-sm">
+                          <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                              <p class="text-xs font-semibold uppercase tracking-[0.2em] text-orange-600">Pickup Pharmacy</p>
+                              <h3 class="mt-2 break-words text-xl font-bold text-ink"><c:out value="${cartPharmacy}" /></h3>
+                              <p id="pharmacyDistance" class="mt-1 hidden text-sm font-medium text-orange-600" data-pharmacy-lat="<c:out value='${pharmacyLatitude}' />" data-pharmacy-lng="<c:out value='${pharmacyLongitude}' />"></p>
+                            </div>
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-orange-100 text-orange-600 shadow-sm">
+                              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M12 21s7-5.1 7-12a7 7 0 1 0-14 0c0 6.9 7 12 7 12Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                              </svg>
+                            </span>
+                          </div>
+
+                          <div class="mt-4 flex items-start gap-3 rounded-2xl bg-orange-50 px-4 py-3">
+                            <span class="mt-0.5 text-orange-600">
+                              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M12 8v5l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                              </svg>
+                            </span>
+                            <div>
+                              <p class="text-sm font-semibold text-ink">Open Daily</p>
+                              <p class="mt-0.5 text-sm text-slate-600">9:00 AM &ndash; 10:00 PM</p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Pickup address and phone sections -->
+                        <div class="grid gap-3">
+                          <div class="rounded-2xl border border-orange-100 bg-white/90 p-4 shadow-sm">
+                            <div class="flex gap-3">
+                              <span class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-orange-100 text-orange-600">
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                  <path d="M12 21s7-5.1 7-12a7 7 0 1 0-14 0c0 6.9 7 12 7 12Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                  <path d="M12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                              </span>
+                              <div class="min-w-0">
+                                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Pickup Address</p>
+                                <p class="mt-2 text-sm leading-6 text-slate-700">
+                                  <c:choose>
+                                    <c:when test="${not empty pharmacyAddress}">
+                                      <c:out value="${pharmacyAddress}" />
+                                    </c:when>
+                                    <c:otherwise>
+                                      Address not available currently.
+                                    </c:otherwise>
+                                  </c:choose>
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div class="rounded-2xl border border-orange-100 bg-white/90 p-4 shadow-sm">
+                            <div class="flex gap-3">
+                              <span class="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-orange-100 text-orange-600">
+                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                  <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                </svg>
+                              </span>
+                              <div class="min-w-0">
+                                <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Contact Pharmacy</p>
+                                <c:choose>
+                                  <c:when test="${not empty pharmacyPhone}">
+                                    <a href="tel:<c:out value='${pharmacyPhone}' />" class="mt-2 inline-flex text-sm font-semibold text-ink transition hover:text-orange-600">
+                                      Call <c:out value="${pharmacyPhone}" />
+                                    </a>
+                                    <p class="mt-1 text-xs text-slate-500 sm:hidden">Tap to call</p>
+                                  </c:when>
+                                  <c:otherwise>
+                                    <p class="mt-2 text-sm text-slate-700">Phone number not available currently.</p>
+                                  </c:otherwise>
+                                </c:choose>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <c:if test="${not empty pharmacyDirectionsUrl}">
+                          <a href="<c:out value='${pharmacyDirectionsUrl}' />" target="_blank" rel="noopener noreferrer" class="group inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200/60 transition duration-200 hover:scale-[1.01] hover:shadow-xl hover:shadow-orange-300/60 focus:outline-none focus:ring-4 focus:ring-orange-100">
+                            <svg class="h-5 w-5 transition duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <path d="M10 14 21 3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                              <path d="m21 3-6 18-4-7-7-4 17-7Z" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span>Get Directions</span>
+                            <svg class="h-4 w-4 opacity-80 transition duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <path d="M7 17 17 7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                              <path d="M8 7h9v9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                          </a>
+                        </c:if>
+
+                        <!-- Pickup time selector -->
+                        <div class="rounded-2xl border border-slate-100 bg-white/95 p-4 shadow-sm">
+                          <label for="pickupTime" class="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Pickup Time</label>
+                          <select id="pickupTime" name="pickupTime" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100">
+                            <option value="30 mins" <c:if test="${selectedPickupTime eq '30 mins'}">selected</c:if>>30 mins</option>
+                            <option value="1 hour" <c:if test="${selectedPickupTime eq '1 hour'}">selected</c:if>>1 hour</option>
+                            <option value="2 hours" <c:if test="${selectedPickupTime eq '2 hours'}">selected</c:if>>2 hours</option>
+                          </select>
+                          <p class="mt-3 text-sm text-slate-600">Medicine reserved for selected pickup time.</p>
+                        </div>
+                      </div>
                     </div>
 
                     <div id="deliveryFields" class="space-y-4 ${selectedDeliveryType eq 'delivery' ? '' : 'hidden'}">
@@ -533,6 +660,7 @@ request.setAttribute("selectedDeliveryTime", deliveryTime);
     var totalsCard            = document.querySelector("[data-items-total]");
     var deliveryChargeDisplay = document.getElementById("deliveryChargeDisplay");
     var finalTotalDisplay     = document.getElementById("finalTotalDisplay");
+    var pharmacyDistance      = document.getElementById("pharmacyDistance");
 
     /* ── helpers ── */
     function formatAmount(v) { return v.toFixed(2); }
@@ -547,12 +675,14 @@ request.setAttribute("selectedDeliveryTime", deliveryTime);
     function updateDeliveryView() {
       var selected = getSelectedDeliveryType();
 
-      if (selected === "delivery") {
-        pickupFields.classList.add("hidden");
-        deliveryFields.classList.remove("hidden");
-      } else {
-        pickupFields.classList.remove("hidden");
-        deliveryFields.classList.add("hidden");
+      if (pickupFields && deliveryFields) {
+        if (selected === "delivery") {
+          pickupFields.classList.add("hidden");
+          deliveryFields.classList.remove("hidden");
+        } else {
+          pickupFields.classList.remove("hidden");
+          deliveryFields.classList.add("hidden");
+        }
       }
 
       if (totalsCard && deliveryChargeDisplay && finalTotalDisplay) {
@@ -567,6 +697,66 @@ request.setAttribute("selectedDeliveryTime", deliveryTime);
       i.addEventListener("change", updateDeliveryView);
     });
     updateDeliveryView();
+
+    /* Geolocation: request user's current position only when pharmacy coordinates exist. */
+    function initializePharmacyDistance() {
+      if (!pharmacyDistance) return;
+
+      var pharmacyLat = parseFloat(pharmacyDistance.getAttribute("data-pharmacy-lat"));
+      var pharmacyLng = parseFloat(pharmacyDistance.getAttribute("data-pharmacy-lng"));
+
+      if (!isFinite(pharmacyLat) || !isFinite(pharmacyLng)) return;
+
+      if (!navigator.geolocation) {
+        showPharmacyDistance("Distance unavailable");
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(function (position) {
+        var userLat = position.coords.latitude;
+        var userLng = position.coords.longitude;
+        var distanceKm = calculateDistanceKm(userLat, userLng, pharmacyLat, pharmacyLng);
+        showPharmacyDistance(formatDistance(distanceKm) + " away");
+      }, function () {
+        showPharmacyDistance("Distance unavailable");
+      }, {
+        enableHighAccuracy: false,
+        timeout: 8000,
+        maximumAge: 300000
+      });
+    }
+
+    /* Distance calculation: Haversine formula for approximate road-independent distance. */
+    function calculateDistanceKm(startLat, startLng, endLat, endLng) {
+      var earthRadiusKm = 6371;
+      var dLat = toRadians(endLat - startLat);
+      var dLng = toRadians(endLng - startLng);
+      var lat1 = toRadians(startLat);
+      var lat2 = toRadians(endLat);
+
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+        + Math.cos(lat1) * Math.cos(lat2)
+        * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+
+      return earthRadiusKm * (2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+    }
+
+    function toRadians(degrees) {
+      return degrees * (Math.PI / 180);
+    }
+
+    function formatDistance(distanceKm) {
+      return distanceKm < 1
+        ? Math.max(1, Math.round(distanceKm * 1000)) + " m"
+        : distanceKm.toFixed(1) + " km";
+    }
+
+    function showPharmacyDistance(text) {
+      pharmacyDistance.textContent = text;
+      pharmacyDistance.classList.remove("hidden");
+    }
+
+    initializePharmacyDistance();
 
     /* ── FIX: sync live sidebar values into every update/remove form ── */
     function syncHiddenFields(form) {

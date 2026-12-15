@@ -9,6 +9,8 @@ import java.util.Map;
 
 public class UserDAO {
 
+    public static final String GOOGLE_LOGIN_REQUIRED_MESSAGE = "Please login using Google";
+
     // Returns null if email already exists, else returns the new user's name
     public String registerUser(String name, String email, String phone, String password) {
         String checkSql = "SELECT user_id FROM users WHERE email = ?";
@@ -40,18 +42,29 @@ public class UserDAO {
         }
     }
 
-    // Returns role ("USER") if credentials match, null if not found
+    // Returns name/role/user_id if credentials match, null if not found.
     public String[] loginUser(String email, String password) {
-        String sql = "SELECT name, role FROM users WHERE email = ? AND password = ?";
+        String sql = "SELECT user_id, name, role, password, auth_provider FROM users WHERE email = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, email);
-            ps.setString(2, password);
 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    return new String[]{ rs.getString("name"), rs.getString("role") };
+                    String authProvider = safe(rs, "auth_provider");
+                    if ("google".equalsIgnoreCase(authProvider)) {
+                        throw new IllegalArgumentException(GOOGLE_LOGIN_REQUIRED_MESSAGE);
+                    }
+
+                    String storedPassword = rs.getString("password");
+                    if (storedPassword != null && storedPassword.equals(password)) {
+                        return new String[]{
+                                rs.getString("name"),
+                                rs.getString("role"),
+                                String.valueOf(rs.getInt("user_id"))
+                        };
+                    }
                 }
             }
         } catch (SQLException e) {
@@ -99,6 +112,36 @@ public double[] getLocation(String email) {
     return null;
 }
 
+public boolean isPhoneInUseByAnotherUser(String phone, int userId) {
+    String sql = "SELECT user_id FROM users WHERE phone = ? AND user_id <> ?";
+
+    try (Connection conn = DBConnection.getConnection();
+         PreparedStatement ps = conn.prepareStatement(sql)) {
+        ps.setString(1, phone);
+        ps.setInt(2, userId);
+
+        try (ResultSet rs = ps.executeQuery()) {
+            return rs.next();
+        }
+    } catch (SQLException e) {
+        throw new IllegalStateException("Failed to check phone number.", e);
+    }
+}
+
+public boolean updateGoogleUserPhone(int userId, String phone) {
+    String sql = "UPDATE users SET phone = ? WHERE user_id = ?";
+
+    try (Connection conn = DBConnection.getConnection();
+         PreparedStatement ps = conn.prepareStatement(sql)) {
+        ps.setString(1, phone);
+        ps.setInt(2, userId);
+
+        return ps.executeUpdate() > 0;
+    } catch (SQLException e) {
+        throw new IllegalStateException("Failed to update Google user phone.", e);
+    }
+}
+
 public List<Map<String, String>> getAllUsers() {
     List<Map<String, String>> users = new ArrayList<Map<String, String>>();
 
@@ -141,6 +184,50 @@ public List<Map<String, String>> getAllUsers() {
     }
 
     return users;
+}
+
+public boolean deleteUser(int userId) {
+    String selectSql = "SELECT email FROM users WHERE user_id = ?";
+    String deleteCartSql = "DELETE FROM public.mf_cart_items WHERE user_email = ?";
+    String deleteUserSql = "DELETE FROM users WHERE user_id = ?";
+
+    try (Connection conn = DBConnection.getConnection()) {
+        conn.setAutoCommit(false);
+        try {
+            String userEmail = null;
+
+            try (PreparedStatement select = conn.prepareStatement(selectSql)) {
+                select.setInt(1, userId);
+                try (ResultSet rs = select.executeQuery()) {
+                    if (rs.next()) {
+                        userEmail = safe(rs, "email");
+                    } else {
+                        conn.rollback();
+                        return false;
+                    }
+                }
+            }
+
+            try (PreparedStatement deleteCart = conn.prepareStatement(deleteCartSql)) {
+                deleteCart.setString(1, userEmail);
+                deleteCart.executeUpdate();
+            }
+
+            try (PreparedStatement deleteUser = conn.prepareStatement(deleteUserSql)) {
+                deleteUser.setInt(1, userId);
+                boolean deleted = deleteUser.executeUpdate() > 0;
+                conn.commit();
+                return deleted;
+            }
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(true);
+        }
+    } catch (SQLException e) {
+        throw new IllegalStateException("Failed to delete user.", e);
+    }
 }
 
 private String safe(ResultSet rs, String col) throws SQLException {

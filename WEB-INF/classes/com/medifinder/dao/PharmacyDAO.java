@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashMap;
 
 public class PharmacyDAO {
 
@@ -87,6 +88,84 @@ public class PharmacyDAO {
         }
 
         return pharmacies;
+    }
+
+    public Map<String, String> getPharmacyDetails(String pharmacyName) {
+        Map<String, String> details = new LinkedHashMap<String, String>();
+        if (pharmacyName == null || pharmacyName.trim().isEmpty()) {
+            return details;
+        }
+
+        String sql = "SELECT address, phone, latitude, longitude FROM pharmacies WHERE name = ? LIMIT 1";
+
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, pharmacyName.trim());
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    details.put("address", safe(rs, "address"));
+                    details.put("phone", safe(rs, "phone"));
+                    details.put("latitude", safe(rs, "latitude"));
+                    details.put("longitude", safe(rs, "longitude"));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to load pharmacy details.", e);
+        }
+
+        return details;
+    }
+
+    public boolean deletePharmacy(int pharmacyId) {
+        String selectSql = "SELECT email FROM pharmacies WHERE pharmacy_id = ?";
+        String deleteMedicinesSql = "DELETE FROM public.medicines WHERE pharmacy_email = ?";
+        String deleteCartSql = "DELETE FROM public.mf_cart_items WHERE pharmacy_email = ?";
+        String deletePharmacySql = "DELETE FROM pharmacies WHERE pharmacy_id = ?";
+
+        try (Connection conn = DBConnection.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                String pharmacyEmail = null;
+
+                try (PreparedStatement select = conn.prepareStatement(selectSql)) {
+                    select.setInt(1, pharmacyId);
+                    try (ResultSet rs = select.executeQuery()) {
+                        if (rs.next()) {
+                            pharmacyEmail = safe(rs, "email");
+                        } else {
+                            conn.rollback();
+                            return false;
+                        }
+                    }
+                }
+
+                try (PreparedStatement deleteMedicines = conn.prepareStatement(deleteMedicinesSql)) {
+                    deleteMedicines.setString(1, pharmacyEmail);
+                    deleteMedicines.executeUpdate();
+                }
+
+                try (PreparedStatement deleteCart = conn.prepareStatement(deleteCartSql)) {
+                    deleteCart.setString(1, pharmacyEmail);
+                    deleteCart.executeUpdate();
+                }
+
+                try (PreparedStatement deletePharmacy = conn.prepareStatement(deletePharmacySql)) {
+                    deletePharmacy.setInt(1, pharmacyId);
+                    boolean deleted = deletePharmacy.executeUpdate() > 0;
+                    conn.commit();
+                    return deleted;
+                }
+            } catch (SQLException e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to delete pharmacy.", e);
+        }
     }
 
     private String safe(ResultSet rs, String col) throws SQLException {

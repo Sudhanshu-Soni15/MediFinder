@@ -246,8 +246,15 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
             </c:if>
 
             <c:if test="${empty pharmacyOrders}">
-              <div class="mt-8 rounded-3xl border border-dashed border-slate-300 bg-white/80 px-6 py-16 text-center text-slate-500">
-                <p class="text-lg font-medium">No incoming orders yet</p>
+              <div class="mt-8 rounded-3xl border border-dashed border-orange-200 bg-white/80 px-6 py-16 text-center text-slate-500">
+                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-orange-500 shadow-sm">
+                  <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4H6Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    <path d="M16 10a4 4 0 0 1-8 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                  </svg>
+                </div>
+                <p class="mt-4 text-lg font-semibold text-ink">No incoming orders yet</p>
                 <p class="mt-2 text-sm">Orders placed by MediFinder users will appear here.</p>
               </div>
             </c:if>
@@ -257,14 +264,48 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                 <c:forEach var="order" items="${pharmacyOrders}">
                   <article class="rounded-3xl border border-white/80 bg-white/90 p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl">
                     <div class="flex items-start justify-between gap-4">
-                      <div>
+                      <div class="min-w-0">
                         <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Order ID</p>
-                        <h3 class="mt-2 text-xl font-bold text-ink"><c:out value="${order.orderId}" /></h3>
-                        <p class="mt-2 text-sm text-slate-600">Customer: <c:out value="${order.userName}" /></p>
+                        <h3 class="mt-2 break-words text-xl font-bold text-ink"><c:out value="${order.orderId}" /></h3>
+                        <p class="mt-2 text-sm text-slate-500">
+                          Ordered at: <c:out value="${order.createdAtDisplay}" />
+                        </p>
                       </div>
-                      <span class="rounded-full px-3 py-1 text-xs font-semibold ${order.status eq 'CANCELLED' ? 'bg-red-100 text-red-700' : order.status eq 'COMPLETED' ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-700'}">
+                      <span class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold shadow-sm ${order.status eq 'PLACED' ? 'bg-amber-100 text-amber-700 ring-1 ring-amber-200' : order.status eq 'PREPARING' ? 'bg-blue-100 text-blue-700 ring-1 ring-blue-200' : order.status eq 'READY' ? 'bg-green-100 text-green-700 ring-1 ring-green-200' : order.status eq 'OUT FOR DELIVERY' ? 'bg-indigo-100 text-indigo-700 ring-1 ring-indigo-200' : order.status eq 'COMPLETED' ? 'bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200' : 'bg-red-100 text-red-700 ring-1 ring-red-200'}">
                         <c:out value="${order.status}" />
                       </span>
+                    </div>
+
+                    <div class="mt-5 rounded-2xl border border-slate-100 bg-slate-50/80 p-4">
+                      <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Customer Details</p>
+                      <div class="mt-3 grid gap-3">
+                        <div class="flex items-center gap-3 text-sm">
+                          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-orange-500 shadow-sm">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <path d="M20 21a8 8 0 0 0-16 0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                              <path d="M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z" stroke="currentColor" stroke-width="1.8" />
+                            </svg>
+                          </span>
+                          <span class="font-semibold text-ink"><c:out value="${order.userName}" /></span>
+                        </div>
+                        <div class="flex items-center gap-3 text-sm">
+                          <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-orange-500 shadow-sm">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                          </span>
+                          <c:choose>
+                            <c:when test="${not empty order.customerPhone}">
+                              <a href="tel:${order.customerPhone}" class="break-all font-semibold text-ink transition hover:text-orange-600">
+                                <c:out value="${order.customerPhone}" />
+                              </a>
+                            </c:when>
+                            <c:otherwise>
+                              <span class="text-slate-600">Phone number not available</span>
+                            </c:otherwise>
+                          </c:choose>
+                        </div>
+                      </div>
                     </div>
 
                     <div class="mt-5 grid gap-3 sm:grid-cols-2">
@@ -278,31 +319,59 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                       </div>
                     </div>
 
-                    <div class="mt-4 rounded-2xl bg-slate-50 p-4">
+                    <div class="mt-4 rounded-2xl border border-orange-100 bg-orange-50/60 p-4">
                       <c:choose>
                         <c:when test="${order.deliveryType eq 'Pickup from Pharmacy'}">
-                          <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Pickup Time</p>
-                          <p class="mt-2 text-sm font-semibold text-ink"><c:out value="${order.pickupTime}" /></p>
+                          <div class="flex gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-orange-500 shadow-sm">
+                              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4H6Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                              </svg>
+                            </span>
+                            <div>
+                              <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Pickup Time</p>
+                              <p class="mt-2 text-sm font-semibold text-ink"><c:out value="${order.pickupTime}" /></p>
+                              <p class="mt-2 text-sm text-slate-600">Medicine reserved for selected pickup slot.</p>
+                            </div>
+                          </div>
                         </c:when>
                         <c:otherwise>
-                          <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Delivery Address</p>
-                          <p class="mt-2 text-sm font-semibold text-ink"><c:out value="${order.address}" /></p>
-                          <p class="mt-2 text-sm text-slate-600">Delivery window: <c:out value="${order.deliveryTime}" /></p>
+                          <div class="flex gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-orange-500 shadow-sm">
+                              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <path d="M21 10c0 5.5-9 12-9 12S3 15.5 3 10a9 9 0 1 1 18 0Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                                <path d="M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z" stroke="currentColor" stroke-width="1.8" />
+                              </svg>
+                            </span>
+                            <div class="min-w-0">
+                              <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Delivery Address</p>
+                              <p class="mt-2 break-words text-sm font-semibold text-ink"><c:out value="${order.address}" /></p>
+                              <p class="mt-2 text-sm text-slate-600">Delivery window: <c:out value="${order.deliveryTime}" /></p>
+                              <p class="mt-1 text-sm text-slate-600">Pack securely before dispatch.</p>
+                            </div>
+                          </div>
                         </c:otherwise>
                       </c:choose>
                     </div>
 
-                    <div class="mt-4 space-y-3">
+                    <div class="mt-4 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/70">
                       <c:forEach var="item" items="${order.items}">
-                        <div class="rounded-2xl bg-slate-50 p-4">
-                          <div class="flex items-center justify-between gap-4">
-                            <div>
+                        <div class="border-b border-slate-200/70 p-4 last:border-b-0">
+                          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="min-w-0">
                               <p class="font-semibold text-ink"><c:out value="${item.name}" /></p>
                               <p class="mt-1 text-sm text-slate-600"><c:out value="${item.stripInfo}" /></p>
                             </div>
-                            <div class="text-right text-sm text-slate-600">
-                              <p>Qty: <c:out value="${item.quantity}" /></p>
-                              <p>Tablets: ${item.quantity * item.tabletsPerStrip}</p>
+                            <div class="grid grid-cols-2 gap-2 text-sm sm:min-w-[150px]">
+                              <div class="rounded-xl bg-white px-3 py-2 text-center shadow-sm">
+                                <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Qty</p>
+                                <p class="mt-1 font-semibold text-ink"><c:out value="${item.quantity}" /></p>
+                              </div>
+                              <div class="rounded-xl bg-white px-3 py-2 text-center shadow-sm">
+                                <p class="text-xs uppercase tracking-[0.14em] text-slate-500">Tablets</p>
+                                <p class="mt-1 font-semibold text-ink">${item.quantity * item.tabletsPerStrip}</p>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -314,7 +383,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                         <form method="post" action="pharmacy_dashboard.jsp">
                           <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                           <input type="hidden" name="orderAction" value="accept" />
-                          <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.01] hover:shadow-lg">
+                          <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200/60 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60">
                             Accept Order
                           </button>
                         </form>
@@ -324,7 +393,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                         <form method="post" action="pharmacy_dashboard.jsp">
                           <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                           <input type="hidden" name="orderAction" value="ready" />
-                          <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
+                          <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-orange-100 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60">
                             Mark Ready
                           </button>
                         </form>
@@ -334,7 +403,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                         <form method="post" action="pharmacy_dashboard.jsp">
                           <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                           <input type="hidden" name="orderAction" value="dispatch" />
-                          <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
+                          <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-100 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:opacity-60">
                             Out for Delivery
                           </button>
                         </form>
@@ -344,7 +413,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                         <form method="post" action="pharmacy_dashboard.jsp">
                           <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                           <input type="hidden" name="orderAction" value="complete" />
-                          <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100">
+                          <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-100 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-60">
                             Completed
                           </button>
                         </form>
