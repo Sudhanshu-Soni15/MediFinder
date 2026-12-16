@@ -41,6 +41,11 @@
         <servlet-class>com.medifinder.servlet.CompleteProfileServlet</servlet-class>
     </servlet>
 
+    <servlet>
+        <servlet-name>AdminMedicineCatalogServlet</servlet-name>
+        <servlet-class>com.medifinder.servlet.AdminMedicineCatalogServlet</servlet-class>
+    </servlet>
+
     <servlet-mapping>
         <servlet-name>SearchServlet</servlet-name>
         <url-pattern>/search</url-pattern>
@@ -64,6 +69,11 @@
     <servlet-mapping>
         <servlet-name>CompleteProfileServlet</servlet-name>
         <url-pattern>/complete-profile</url-pattern>
+    </servlet-mapping>
+
+    <servlet-mapping>
+        <servlet-name>AdminMedicineCatalogServlet</servlet-name>
+        <url-pattern>/admin/catalogue</url-pattern>
     </servlet-mapping>
 
 </web-app>

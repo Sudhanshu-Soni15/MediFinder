@@ -85,6 +85,7 @@
   request.setAttribute("flashMessage", flashMessage);
   request.setAttribute("flashMessageType", flashMessageType);
 %>
+<c:url var="medicineCatalogueUrl" value="/admin/catalogue" />
 <!doctype html>
 <html lang="en">
 <head>
@@ -191,6 +192,28 @@
                 <p class="mt-1 text-sm text-slate-700">User: <span class="mono"><c:out value="${sessionScope.userName}" /></span></p>
               </div>
             </div>
+
+            <section class="glass mt-8 rounded-3xl border border-orange-100 p-5 shadow-soft sm:p-6" aria-labelledby="catalogueManagementHeading">
+              <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-start gap-4">
+                  <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-md" aria-hidden="true">
+                    <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none">
+                      <path d="M8.5 4.5a4 4 0 0 1 5.66 0l5.34 5.34a4 4 0 0 1-5.66 5.66L8.5 10.16a4 4 0 0 1 0-5.66Z" stroke="currentColor" stroke-width="1.8" />
+                      <path d="m7.1 7.1 9.8 9.8M5.2 13.2l-1.4 1.4a4 4 0 0 0 5.66 5.66l1.4-1.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h2 id="catalogueManagementHeading" class="text-xl font-bold text-ink">Medicine Catalogue Management</h2>
+                    <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600">
+                      Manage shared medicine information, including product details, composition, packaging and images used across all pharmacies.
+                    </p>
+                  </div>
+                </div>
+                <a href="${fn:escapeXml(medicineCatalogueUrl)}" class="inline-flex shrink-0 items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
+                  Manage Medicine Catalogue
+                </a>
+              </div>
+            </section>
 
             <c:if test="${not empty flashMessage}">
               <div class="mt-6 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-soft ${flashMessageType eq 'success' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-red-200 bg-red-50 text-red-700'}">
