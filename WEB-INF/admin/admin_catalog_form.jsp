@@ -131,78 +131,66 @@
                 </c:otherwise>
               </c:choose>
 
-              <section class="rounded-2xl border border-slate-200 bg-white/80 p-5 sm:p-6" aria-labelledby="basicInfoHeading">
+                            <section class="rounded-2xl border border-slate-200 bg-white/80 p-5 sm:p-6" aria-labelledby="essentialInfoHeading">
                 <div class="mb-5">
-                  <h2 id="basicInfoHeading" class="text-lg font-bold text-ink">Basic information</h2>
-                  <p class="mt-1 text-sm text-slate-600">Identify the medicine and its manufacturer.</p>
+                  <h2 id="essentialInfoHeading" class="text-lg font-bold text-ink">Essential Product Information</h2>
+                  <p class="mt-1 text-sm text-slate-600">Enter the product name. Add ingredient and package details when known.</p>
                 </div>
                 <div class="grid gap-5 sm:grid-cols-2">
                   <div class="sm:col-span-2">
-                    <label for="medicine_name" class="mb-2 block text-sm font-semibold text-ink">Medicine name <span class="text-red-500" aria-hidden="true">*</span></label>
-                    <input id="medicine_name" name="medicine_name" type="text" required maxlength="150" value="${fn:escapeXml(medicine.medicine_name)}" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                    <label for="medicine_name" class="mb-2 block text-sm font-semibold text-ink">Product name <span class="text-red-500" aria-hidden="true">*</span></label>
+                    <input id="medicine_name" name="medicine_name" type="text" required maxlength="150" value="${fn:escapeXml(medicine.medicine_name)}" placeholder="Brufen 400 Tablet" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                   </div>
                   <div>
-                    <label for="generic_name" class="mb-2 block text-sm font-semibold text-ink">Generic name</label>
-                    <input id="generic_name" name="generic_name" type="text" maxlength="150" value="${fn:escapeXml(medicine.generic_name)}" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                    <label for="generic_name" class="mb-2 block text-sm font-semibold text-ink">Active ingredient / Salt</label>
+                    <input id="generic_name" name="generic_name" type="text" maxlength="150" value="${fn:escapeXml(medicine.generic_name)}" placeholder="Ibuprofen, if applicable" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                   </div>
                   <div>
                     <label for="brand_name" class="mb-2 block text-sm font-semibold text-ink">Brand name</label>
-                    <input id="brand_name" name="brand_name" type="text" maxlength="150" value="${fn:escapeXml(medicine.brand_name)}" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                    <input id="brand_name" name="brand_name" type="text" maxlength="150" value="${fn:escapeXml(medicine.brand_name)}" placeholder="Brufen" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                   </div>
                   <div>
                     <label for="manufacturer" class="mb-2 block text-sm font-semibold text-ink">Manufacturer</label>
-                    <input id="manufacturer" name="manufacturer" type="text" maxlength="150" value="${fn:escapeXml(medicine.manufacturer)}" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
-                  </div>
-                  <div>
-                    <label for="category" class="mb-2 block text-sm font-semibold text-ink">Category</label>
-                    <input id="category" name="category" type="text" maxlength="100" value="${fn:escapeXml(medicine.category)}" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
-                  </div>
-                </div>
-              </section>
-
-              <section class="rounded-2xl border border-slate-200 bg-white/80 p-5 sm:p-6" aria-labelledby="specificationsHeading">
-                <div class="mb-5">
-                  <h2 id="specificationsHeading" class="text-lg font-bold text-ink">Product specifications</h2>
-                  <p class="mt-1 text-sm text-slate-600">Add the composition, strength, form, and package details.</p>
-                </div>
-                <div class="grid gap-5 sm:grid-cols-2">
-                  <div class="sm:col-span-2">
-                    <label for="composition" class="mb-2 block text-sm font-semibold text-ink">Composition</label>
-                    <textarea id="composition" name="composition" rows="3" maxlength="10000" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100"><c:out value="${medicine.composition}" /></textarea>
+                    <input id="manufacturer" name="manufacturer" type="text" maxlength="150" value="${fn:escapeXml(medicine.manufacturer)}" placeholder="Manufacturer name" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                   </div>
                   <div>
                     <label for="strength" class="mb-2 block text-sm font-semibold text-ink">Strength</label>
-                    <input id="strength" name="strength" type="text" maxlength="100" value="${fn:escapeXml(medicine.strength)}" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                    <input id="strength" name="strength" type="text" maxlength="100" value="${fn:escapeXml(medicine.strength)}" placeholder="400 mg" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                   </div>
                   <div>
                     <label for="dosage_form" class="mb-2 block text-sm font-semibold text-ink">Dosage form</label>
-                    <input id="dosage_form" name="dosage_form" type="text" maxlength="80" value="${fn:escapeXml(medicine.dosage_form)}" placeholder="Tablet, capsule, syrup..." class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                    <input id="dosage_form" name="dosage_form" type="text" maxlength="80" value="${fn:escapeXml(medicine.dosage_form)}" placeholder="Tablet, capsule, syrup" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                   </div>
                   <div>
-                    <label for="package_description" class="mb-2 block text-sm font-semibold text-ink">Package description</label>
-                    <input id="package_description" name="package_description" type="text" maxlength="150" value="${fn:escapeXml(medicine.package_description)}" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                    <label for="category" class="mb-2 block text-sm font-semibold text-ink">Category</label>
+                    <input id="category" name="category" type="text" maxlength="100" value="${fn:escapeXml(medicine.category)}" placeholder="Category, if known" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                  </div>
+                  <div>
+                    <label for="package_description" class="mb-2 block text-sm font-semibold text-ink">Pack description</label>
+                    <input id="package_description" name="package_description" type="text" maxlength="150" value="${fn:escapeXml(medicine.package_description)}" placeholder="15 tablets/strip" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                   </div>
                   <div>
                     <label for="units_per_pack" class="mb-2 block text-sm font-semibold text-ink">Units per pack</label>
-                    <input id="units_per_pack" name="units_per_pack" type="number" min="1" step="1" value="${fn:escapeXml(medicine.units_per_pack)}" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                    <input id="units_per_pack" name="units_per_pack" type="number" min="1" step="1" value="${fn:escapeXml(medicine.units_per_pack)}" placeholder="15" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                   </div>
                   <div>
                     <label for="unit_label" class="mb-2 block text-sm font-semibold text-ink">Unit label</label>
-                    <input id="unit_label" name="unit_label" type="text" maxlength="40" value="${fn:escapeXml(medicine.unit_label)}" placeholder="tablets, capsules, ml..." class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                    <input id="unit_label" name="unit_label" type="text" maxlength="40" value="${fn:escapeXml(medicine.unit_label)}" placeholder="tablets, capsules, ml" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                   </div>
                 </div>
+                <p class="mt-4 text-xs text-slate-500">Ingredient, strength, dosage, and pack details may be left blank when they are unknown or not applicable.</p>
               </section>
 
               <section class="rounded-2xl border border-slate-200 bg-white/80 p-5 sm:p-6" aria-labelledby="imageHeading">
                 <div class="mb-5">
-                  <h2 id="imageHeading" class="text-lg font-bold text-ink">Product image</h2>
-                  <p class="mt-1 text-sm text-slate-600">Enter a path to an image already stored in the application. Uploads are not supported here.</p>
+                  <h2 id="imageHeading" class="text-lg font-bold text-ink">Product Image</h2>
+                  <p class="mt-1 text-sm text-slate-600">Enter the path to an image already stored in the project. File uploads are not available in this form.</p>
                 </div>
                 <div class="grid gap-6 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start">
                   <div>
-                    <label for="image_path" class="mb-2 block text-sm font-semibold text-ink">Image path</label>
+                    <label for="image_path" class="mb-2 block text-sm font-semibold text-ink">Product image path</label>
                     <input id="image_path" name="image_path" type="text" maxlength="500" value="${fn:escapeXml(medicine.image_path)}" placeholder="images/medicines/product.webp" aria-describedby="imagePathHelp" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
-                    <p id="imagePathHelp" class="mt-2 text-xs leading-5 text-slate-500">Use a project-relative path under <code class="rounded bg-slate-100 px-1 py-0.5">images/medicines/</code>. Supported formats: JPG, JPEG, PNG, and WEBP.</p>
+                    <p id="imagePathHelp" class="mt-2 text-xs leading-5 text-slate-500">Use a project-relative path under <code class="rounded bg-slate-100 px-1 py-0.5">images/medicines/</code>. Supported file types are JPG, JPEG, PNG, and WEBP. Leave blank if no image is available.</p>
                   </div>
                   <div id="imagePreview" data-context-path="${fn:escapeXml(pageContext.request.contextPath)}" data-image-path="${fn:escapeXml(medicine.image_path)}" class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
                     <img id="medicineImagePreview" alt="Medicine image preview" class="hidden h-36 w-full rounded-lg object-contain" />
@@ -215,12 +203,17 @@
                 </div>
               </section>
 
-              <section class="rounded-2xl border border-slate-200 bg-white/80 p-5 sm:p-6" aria-labelledby="detailsHeading">
-                <div class="mb-5">
-                  <h2 id="detailsHeading" class="text-lg font-bold text-ink">Product details</h2>
-                  <p class="mt-1 text-sm text-slate-600">Enter product information from a reliable source. Leave unverified fields blank.</p>
-                </div>
-                <div class="space-y-5">
+              <details class="rounded-2xl border border-slate-200 bg-white/80 p-5 sm:p-6">
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold text-ink focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-100">
+                  <span>Additional Medicine Information</span>
+                  <span class="rounded-full bg-orange-50 px-3 py-1 text-sm font-semibold text-orange-600" aria-hidden="true">Optional</span>
+                </summary>
+                <p class="mt-2 text-sm text-slate-600">These details are optional. Leave them blank if they are unknown or have not been verified.</p>
+                <div class="mt-6 space-y-5">
+                  <div>
+                    <label for="composition" class="mb-2 block text-sm font-semibold text-ink">Detailed composition</label>
+                    <textarea id="composition" name="composition" rows="3" maxlength="10000" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100"><c:out value="${medicine.composition}" /></textarea>
+                  </div>
                   <div>
                     <label for="description" class="mb-2 block text-sm font-semibold text-ink">Description</label>
                     <textarea id="description" name="description" rows="4" maxlength="10000" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100"><c:out value="${medicine.description}" /></textarea>
@@ -238,7 +231,7 @@
                     <textarea id="safety_information" name="safety_information" rows="3" maxlength="10000" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100"><c:out value="${medicine.safety_information}" /></textarea>
                   </div>
                   <div class="max-w-md">
-                    <label for="prescription_required" class="mb-2 block text-sm font-semibold text-ink">Prescription required</label>
+                    <label for="prescription_required" class="mb-2 block text-sm font-semibold text-ink">Prescription status</label>
                     <select id="prescription_required" name="prescription_required" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100">
                       <option value="" ${empty medicine.prescription_required ? 'selected' : ''}>Not verified</option>
                       <option value="true" ${medicine.prescription_required eq true or medicine.prescription_required eq 'true' ? 'selected' : ''}>Yes</option>
@@ -247,9 +240,8 @@
                     <p class="mt-2 text-xs text-slate-500">Choose “Not verified” when this information has not been confirmed.</p>
                   </div>
                 </div>
-              </section>
-
-              <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              </details>
+<div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <a href="${fn:escapeXml(catalogueUrl)}" class="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Cancel</a>
                 <c:choose>
                   <c:when test="${formMode eq 'update'}">
