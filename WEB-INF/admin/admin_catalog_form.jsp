@@ -3,6 +3,24 @@
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions"%>
 
 <c:url var="catalogueUrl" value="/admin/catalogue" />
+<c:set var="existingImagePath" value="${medicine.image_path}" />
+<c:set var="lowerExistingImagePath" value="${fn:toLowerCase(existingImagePath)}" />
+<c:set var="existingImagePathSafe" value="${not empty existingImagePath
+  and fn:startsWith(existingImagePath, 'images/medicines/')
+  and not fn:contains(existingImagePath, '..')
+  and not fn:contains(existingImagePath, '\\')
+  and not fn:contains(existingImagePath, '//')
+  and not fn:contains(existingImagePath, ':')
+  and not fn:contains(existingImagePath, '?')
+  and not fn:contains(existingImagePath, '#')
+  and not fn:contains(existingImagePath, '%')
+  and (fn:endsWith(lowerExistingImagePath, '.jpg')
+    or fn:endsWith(lowerExistingImagePath, '.jpeg')
+    or fn:endsWith(lowerExistingImagePath, '.png')
+    or fn:endsWith(lowerExistingImagePath, '.webp'))}" />
+<c:if test="${existingImagePathSafe}">
+  <c:url var="existingImageUrl" value="/${existingImagePath}" />
+</c:if>
 
 <!doctype html>
 <html lang="en">
@@ -119,7 +137,7 @@
               </div>
             </c:if>
 
-            <form method="post" action="${fn:escapeXml(catalogueUrl)}" class="mt-8 space-y-6">
+            <form method="post" enctype="multipart/form-data" action="${fn:escapeXml(catalogueUrl)}" class="mt-8 space-y-6">
               <input type="hidden" name="_csrf" value="${fn:escapeXml(csrfToken)}" />
               <c:choose>
                 <c:when test="${formMode eq 'update'}">
@@ -131,7 +149,7 @@
                 </c:otherwise>
               </c:choose>
 
-                            <section class="rounded-2xl border border-slate-200 bg-white/80 p-5 sm:p-6" aria-labelledby="essentialInfoHeading">
+              <section class="rounded-2xl border border-slate-200 bg-white/80 p-5 sm:p-6" aria-labelledby="essentialInfoHeading">
                 <div class="mb-5">
                   <h2 id="essentialInfoHeading" class="text-lg font-bold text-ink">Essential Product Information</h2>
                   <p class="mt-1 text-sm text-slate-600">Enter the product name. Add ingredient and package details when known.</p>
@@ -184,21 +202,34 @@
               <section class="rounded-2xl border border-slate-200 bg-white/80 p-5 sm:p-6" aria-labelledby="imageHeading">
                 <div class="mb-5">
                   <h2 id="imageHeading" class="text-lg font-bold text-ink">Product Image</h2>
-                  <p class="mt-1 text-sm text-slate-600">Enter the path to an image already stored in the project. File uploads are not available in this form.</p>
+                  <p class="mt-1 text-sm text-slate-600">Choose a product image from your computer. A selected image replaces the current image after you save.</p>
                 </div>
-                <div class="grid gap-6 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start">
+                <div class="grid gap-5 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start">
                   <div>
-                    <label for="image_path" class="mb-2 block text-sm font-semibold text-ink">Product image path</label>
-                    <input id="image_path" name="image_path" type="text" maxlength="500" value="${fn:escapeXml(medicine.image_path)}" placeholder="images/medicines/product.webp" aria-describedby="imagePathHelp" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
-                    <p id="imagePathHelp" class="mt-2 text-xs leading-5 text-slate-500">Use a project-relative path under <code class="rounded bg-slate-100 px-1 py-0.5">images/medicines/</code>. Supported file types are JPG, JPEG, PNG, and WEBP. Leave blank if no image is available.</p>
+                    <label for="medicineImage" class="mb-2 block text-sm font-semibold text-ink">Select product image</label>
+                    <input id="medicineImage" name="medicineImage" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-describedby="imageUploadHelp imageSelectionInfo" class="block w-full cursor-pointer rounded-xl border border-slate-200 bg-white text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-orange-50 file:px-4 file:py-3 file:text-sm file:font-semibold file:text-orange-600 hover:file:bg-orange-100 focus:outline-none focus:ring-4 focus:ring-orange-100" />
+                    <p id="imageUploadHelp" class="mt-2 text-xs leading-5 text-slate-500">Supported formats: JPEG/JPG, PNG, and WEBP. Maximum file size: 5 MB. Selecting a new image replaces the current product image after saving. Leave this empty to keep the saved image.</p>
+                    <p id="imageSelectionInfo" class="mt-2 min-h-5 text-xs font-medium text-slate-600" aria-live="polite"></p>
+                    <button id="clearMedicineImage" type="button" class="mt-3 inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-orange-100">Clear selection</button>
                   </div>
-                  <div id="imagePreview" data-context-path="${fn:escapeXml(pageContext.request.contextPath)}" data-image-path="${fn:escapeXml(medicine.image_path)}" class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
-                    <img id="medicineImagePreview" alt="Medicine image preview" class="hidden h-36 w-full rounded-lg object-contain" />
-                    <div id="imagePreviewFallback" class="flex h-36 flex-col items-center justify-center rounded-lg bg-white px-3 text-center text-xs text-slate-500">
-                      <span class="mb-2 grid h-10 w-10 place-items-center rounded-full bg-orange-50 text-orange-500" aria-hidden="true">IMG</span>
-                      <span>No image preview available</span>
-                    </div>
-                    <p id="imagePreviewMessage" class="mt-2 text-center text-[11px] text-slate-500" aria-live="polite">Preview appears when a valid image path is entered.</p>
+                  <div id="imagePreview" data-existing-image-url="${existingImagePathSafe ? fn:escapeXml(existingImageUrl) : ''}" class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3">
+                    <c:choose>
+                      <c:when test="${existingImagePathSafe}">
+                        <img id="medicineImagePreview" src="${fn:escapeXml(existingImageUrl)}" alt="Current medicine image preview" class="h-36 w-full rounded-lg bg-white object-contain" />
+                        <div id="imagePreviewFallback" class="hidden h-36 flex-col items-center justify-center rounded-lg bg-white px-3 text-center text-xs text-slate-500">
+                          <span class="mb-2 grid h-10 w-10 place-items-center rounded-full bg-orange-50 text-orange-500" aria-hidden="true">IMG</span>
+                          <span>No image preview available</span>
+                        </div>
+                      </c:when>
+                      <c:otherwise>
+                        <img id="medicineImagePreview" alt="Medicine image preview" class="hidden h-36 w-full rounded-lg bg-white object-contain" />
+                        <div id="imagePreviewFallback" class="flex h-36 flex-col items-center justify-center rounded-lg bg-white px-3 text-center text-xs text-slate-500">
+                          <span class="mb-2 grid h-10 w-10 place-items-center rounded-full bg-orange-50 text-orange-500" aria-hidden="true">IMG</span>
+                          <span>No image selected</span>
+                        </div>
+                      </c:otherwise>
+                    </c:choose>
+                    <p id="imagePreviewMessage" class="mt-2 min-h-4 text-center text-[11px] text-slate-500" aria-live="polite"></p>
                   </div>
                 </div>
               </section>
@@ -263,54 +294,122 @@
 
   <script>
     (function () {
-      const pathInput = document.getElementById("image_path");
+      const fileInput = document.getElementById("medicineImage");
       const previewBox = document.getElementById("imagePreview");
       const previewImage = document.getElementById("medicineImagePreview");
       const fallback = document.getElementById("imagePreviewFallback");
       const message = document.getElementById("imagePreviewMessage");
-      if (!pathInput || !previewBox || !previewImage || !fallback || !message) return;
+      const selectionInfo = document.getElementById("imageSelectionInfo");
+      const clearButton = document.getElementById("clearMedicineImage");
+      if (!fileInput || !previewBox || !previewImage || !fallback || !message || !selectionInfo || !clearButton) return;
 
-      const contextPath = previewBox.dataset.contextPath || "";
+      const existingImageUrl = previewBox.dataset.existingImageUrl || "";
+      const maxFileSize = 5 * 1024 * 1024;
+      const allowedExtensions = ["jpg", "jpeg", "png", "webp"];
+      let selectedObjectUrl = null;
 
-      function showFallback(text) {
-        previewImage.classList.add("hidden");
-        previewImage.removeAttribute("src");
-        fallback.classList.remove("hidden");
-        message.textContent = text;
+      function revokeSelectedObjectUrl() {
+        if (selectedObjectUrl) {
+          URL.revokeObjectURL(selectedObjectUrl);
+          selectedObjectUrl = null;
+        }
       }
 
-      function updatePreview() {
-        const imagePath = pathInput.value.trim();
-        const prefix = "images/medicines/";
-        const segments = imagePath.split("/");
-        const extensionMatches = /\.(jpg|jpeg|png|webp)$/i.test(imagePath);
-        const safeSegments = segments.length >= 3
-          && segments[0] === "images"
-          && segments[1] === "medicines"
-          && segments.slice(2).every(function (segment) {
-            return segment && segment !== "." && segment !== "..";
-          });
-        const safeCharacters = !/[\\:? #%]/.test(imagePath);
-
-        if (!imagePath || !imagePath.startsWith(prefix) || !safeSegments || !safeCharacters || !extensionMatches) {
-          showFallback(imagePath ? "Enter a supported path under images/medicines/ to preview it." : "Preview appears when a valid image path is entered.");
-          return;
-        }
-
-        message.textContent = "Loading image preview...";
+      function showSavedImageOrFallback(statusMessage) {
+        revokeSelectedObjectUrl();
         previewImage.onload = function () {
           previewImage.classList.remove("hidden");
           fallback.classList.add("hidden");
-          message.textContent = "Image preview";
+          fallback.classList.remove("flex");
+          message.textContent = statusMessage || "Current saved image";
         };
         previewImage.onerror = function () {
-          showFallback("Image could not be loaded. Check that the file exists.");
+          previewImage.classList.add("hidden");
+          previewImage.removeAttribute("src");
+          fallback.classList.remove("hidden");
+          fallback.classList.add("flex");
+          message.textContent = existingImageUrl ? "The saved image could not be loaded." : (statusMessage || "No saved image.");
         };
-        previewImage.src = contextPath + "/" + imagePath;
+
+        if (existingImageUrl) {
+          if (previewImage.getAttribute("src") !== existingImageUrl) {
+            previewImage.src = existingImageUrl;
+          } else if (previewImage.complete && previewImage.naturalWidth > 0) {
+            previewImage.onload();
+          } else if (previewImage.complete) {
+            previewImage.onerror();
+          }
+        } else {
+          previewImage.onload = null;
+          previewImage.onerror = null;
+          previewImage.removeAttribute("src");
+          previewImage.classList.add("hidden");
+          fallback.classList.remove("hidden");
+          fallback.classList.add("flex");
+          message.textContent = statusMessage || "No saved image. Choose an image to preview it.";
+        }
       }
 
-      pathInput.addEventListener("input", updatePreview);
-      updatePreview();
+      function formatFileSize(bytes) {
+        return bytes >= 1024 * 1024
+          ? (bytes / (1024 * 1024)).toFixed(2) + " MB"
+          : Math.max(1, Math.round(bytes / 1024)) + " KB";
+      }
+
+      function rejectSelection(reason) {
+        fileInput.value = "";
+        selectionInfo.textContent = reason;
+        showSavedImageOrFallback(reason);
+      }
+
+      fileInput.addEventListener("change", function () {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) {
+          selectionInfo.textContent = "";
+          showSavedImageOrFallback();
+          return;
+        }
+
+        const fileName = file.name || "";
+        const dot = fileName.lastIndexOf(".");
+        const extension = dot >= 0 ? fileName.substring(dot + 1).toLowerCase() : "";
+        if (allowedExtensions.indexOf(extension) < 0) {
+          rejectSelection("Choose a JPEG, PNG, or WEBP image.");
+          return;
+        }
+        if (file.size > maxFileSize) {
+          rejectSelection("The image must be 5 MB or smaller.");
+          return;
+        }
+
+        revokeSelectedObjectUrl();
+        try {
+          selectedObjectUrl = URL.createObjectURL(file);
+        } catch (error) {
+          rejectSelection("The selected image preview is unavailable in this browser.");
+          return;
+        }
+        previewImage.onload = function () {
+          previewImage.classList.remove("hidden");
+          fallback.classList.add("hidden");
+          fallback.classList.remove("flex");
+          message.textContent = "Preview of selected image";
+        };
+        previewImage.onerror = function () {
+          rejectSelection("The selected file could not be previewed. Choose a valid image file.");
+        };
+        previewImage.src = selectedObjectUrl;
+        selectionInfo.textContent = "Selected: " + fileName + " (" + formatFileSize(file.size) + "). It will replace the saved image after saving.";
+      });
+
+      clearButton.addEventListener("click", function () {
+        fileInput.value = "";
+        selectionInfo.textContent = "Image selection cleared.";
+        showSavedImageOrFallback("Image selection cleared.");
+      });
+
+      window.addEventListener("pagehide", revokeSelectedObjectUrl);
+      showSavedImageOrFallback();
     })();
   </script>
 </body>
