@@ -3,24 +3,6 @@
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions"%>
 
 <c:url var="catalogueUrl" value="/admin/catalogue" />
-<c:set var="existingImagePath" value="${medicine.image_path}" />
-<c:set var="lowerExistingImagePath" value="${fn:toLowerCase(existingImagePath)}" />
-<c:set var="existingImagePathSafe" value="${not empty existingImagePath
-  and fn:startsWith(existingImagePath, 'images/medicines/')
-  and not fn:contains(existingImagePath, '..')
-  and not fn:contains(existingImagePath, '\\')
-  and not fn:contains(existingImagePath, '//')
-  and not fn:contains(existingImagePath, ':')
-  and not fn:contains(existingImagePath, '?')
-  and not fn:contains(existingImagePath, '#')
-  and not fn:contains(existingImagePath, '%')
-  and (fn:endsWith(lowerExistingImagePath, '.jpg')
-    or fn:endsWith(lowerExistingImagePath, '.jpeg')
-    or fn:endsWith(lowerExistingImagePath, '.png')
-    or fn:endsWith(lowerExistingImagePath, '.webp'))}" />
-<c:if test="${existingImagePathSafe}">
-  <c:url var="existingImageUrl" value="/${existingImagePath}" />
-</c:if>
 
 <!doctype html>
 <html lang="en">

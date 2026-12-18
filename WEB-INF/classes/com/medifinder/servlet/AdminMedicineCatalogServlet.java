@@ -425,7 +425,9 @@ public class AdminMedicineCatalogServlet extends HttpServlet {
             if (imageBytes.length > MAX_IMAGE_SIZE) {
                 throw new ImageUploadException("The image must be 5 MB or smaller.");
             }
-            return validateImageContent(imageBytes);
+            UploadedImage validatedImage = validateImageContent(imageBytes);
+            validateSubmittedExtension(imagePart.getSubmittedFileName(), validatedImage.extension);
+            return validatedImage;
         } finally {
             try {
                 imagePart.delete();
@@ -466,6 +468,29 @@ public class AdminMedicineCatalogServlet extends HttpServlet {
             return new UploadedImage(bytes, ".webp");
         }
         throw new ImageUploadException("Choose a valid JPEG, PNG, or WEBP image.");
+    }
+
+    /** Checks the claimed suffix against the verified format; it is never used to name the stored file. */
+    private void validateSubmittedExtension(String submittedFileName, String detectedExtension)
+            throws ImageUploadException {
+        if (submittedFileName == null || submittedFileName.trim().isEmpty()) {
+            throw new ImageUploadException("Choose a file with a .jpg, .jpeg, .png, or .webp extension.");
+        }
+
+        int lastSeparator = Math.max(submittedFileName.lastIndexOf('/'), submittedFileName.lastIndexOf('\\'));
+        int extensionSeparator = submittedFileName.lastIndexOf('.');
+        if (extensionSeparator <= lastSeparator || extensionSeparator == submittedFileName.length() - 1) {
+            throw new ImageUploadException("Choose a file with a .jpg, .jpeg, .png, or .webp extension.");
+        }
+
+        String submittedExtension = submittedFileName.substring(extensionSeparator + 1).toLowerCase(Locale.ROOT);
+        boolean matchesDetectedType = (".jpg".equals(detectedExtension)
+                && ("jpg".equals(submittedExtension) || "jpeg".equals(submittedExtension)))
+                || (".png".equals(detectedExtension) && "png".equals(submittedExtension))
+                || (".webp".equals(detectedExtension) && "webp".equals(submittedExtension));
+        if (!matchesDetectedType) {
+            throw new ImageUploadException("File extension must match a valid JPEG, PNG, or WEBP image.");
+        }
     }
 
     /** Uses the JDK image reader to validate JPEG/PNG data and checks dimensions before decoding. */
@@ -772,8 +797,59 @@ public class AdminMedicineCatalogServlet extends HttpServlet {
 
     private void forward(HttpServletRequest request, HttpServletResponse response, String path)
             throws ServletException, IOException {
+        if ("/WEB-INF/admin/admin_catalog_form.jsp".equals(path)) {
+            setExistingImageAttributes(request);
+        }
         RequestDispatcher dispatcher = request.getRequestDispatcher(path);
         dispatcher.forward(request, response);
+    }
+
+    /** Supplies only a validated database image path and a context-aware URL to the form JSP. */
+    private void setExistingImageAttributes(HttpServletRequest request) {
+        String imagePath = null;
+        Object medicineAttribute = request.getAttribute("medicine");
+        if (medicineAttribute instanceof Map<?, ?>) {
+            Object storedPath = ((Map<?, ?>) medicineAttribute).get("image_path");
+            if (storedPath instanceof String) {
+                imagePath = (String) storedPath;
+            }
+        }
+
+        boolean safe = isSafeExistingImagePath(imagePath);
+        request.setAttribute("existingImagePathSafe", Boolean.valueOf(safe));
+        request.setAttribute("existingImageUrl",
+                safe ? request.getContextPath() + "/" + imagePath : null);
+    }
+
+    /** Allows only relative paths beneath images/medicines with a supported image extension. */
+    private boolean isSafeExistingImagePath(String imagePath) {
+        if (imagePath == null || imagePath.isEmpty() || imagePath.length() > 500
+                || !imagePath.startsWith("images/medicines/") || imagePath.indexOf('\\') >= 0
+                || imagePath.indexOf(':') >= 0 || imagePath.indexOf('?') >= 0
+                || imagePath.indexOf('#') >= 0 || imagePath.indexOf('%') >= 0) {
+            return false;
+        }
+
+        String[] segments = imagePath.split("/", -1);
+        if (segments.length < 3 || !"images".equals(segments[0]) || !"medicines".equals(segments[1])) {
+            return false;
+        }
+        for (int i = 2; i < segments.length; i++) {
+            String segment = segments[i];
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)
+                    || segment.contains("..") || !segment.matches("[A-Za-z0-9._-]+")) {
+                return false;
+            }
+        }
+
+        String fileName = segments[segments.length - 1];
+        int extensionStart = fileName.lastIndexOf('.');
+        if (extensionStart <= 0) {
+            return false;
+        }
+        String extension = fileName.substring(extensionStart + 1).toLowerCase(Locale.ROOT);
+        return "jpg".equals(extension) || "jpeg".equals(extension)
+                || "png".equals(extension) || "webp".equals(extension);
     }
 
     private String trim(String value) {
