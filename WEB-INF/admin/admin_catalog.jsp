@@ -182,7 +182,7 @@
                             <c:param name="action" value="edit" />
                             <c:param name="catalogId" value="${medicine.catalog_id}" />
                           </c:url>
-                          <tr data-search="${fn:escapeXml(medicine.medicine_name)} ${fn:escapeXml(medicine.generic_name)} ${fn:escapeXml(medicine.brand_name)} ${fn:escapeXml(medicine.manufacturer)} ${fn:escapeXml(medicine.composition)} ${fn:escapeXml(medicine.category)} ${fn:escapeXml(medicine.strength)} ${fn:escapeXml(medicine.dosage_form)} ${fn:escapeXml(medicine.package_description)}" data-category="${fn:escapeXml(fn:toLowerCase(fn:trim(medicine.category)))}" data-status="${medicine.is_active eq true ? 'active' : 'inactive'}" class="hover:bg-orange-50/50">
+                          <tr data-search="${fn:escapeXml(medicine.medicine_name)} ${fn:escapeXml(medicine.generic_name)} ${fn:escapeXml(medicine.brand_name)} ${fn:escapeXml(medicine.manufacturer)} ${fn:escapeXml(medicine.composition)} ${fn:escapeXml(medicine.category)} ${fn:escapeXml(medicine.strength)} ${fn:escapeXml(medicine.dosage_form)} ${fn:escapeXml(medicine.package_description)}" data-category="${empty medicine.category ? '' : fn:escapeXml(fn:toLowerCase(fn:trim(medicine.category)))}" data-status="${medicine.is_active eq true ? 'active' : 'inactive'}" class="hover:bg-orange-50/50">
                             <td class="min-w-64 px-4 py-3">
                               <div class="flex items-start gap-3">
                                 <div class="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
