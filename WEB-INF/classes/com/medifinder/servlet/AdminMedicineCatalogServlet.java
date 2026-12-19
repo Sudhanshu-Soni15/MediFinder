@@ -21,6 +21,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -140,13 +141,38 @@ public class AdminMedicineCatalogServlet extends HttpServlet {
 
     private void showMedicineList(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        List<Map<String, Object>> medicines;
+        List<String> categories = new ArrayList<String>();
         try {
-            request.setAttribute("medicines", medicineCatalogDAO.getAllMedicinesForAdmin());
+            medicines = medicineCatalogDAO.getAllMedicinesForAdmin();
+            Map<String, String> distinctCategories = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
+            String contextPath = request.getContextPath();
+
+            for (Map<String, Object> medicine : medicines) {
+                Object storedImagePath = medicine.get("image_path");
+                String imagePath = storedImagePath instanceof String ? (String) storedImagePath : null;
+                String imageUrl = isSafeExistingImagePath(imagePath)
+                        ? contextPath + "/" + imagePath
+                        : null;
+                medicine.put("image_url", imageUrl);
+
+                Object categoryValue = medicine.get("category");
+                if (categoryValue instanceof String) {
+                    String category = ((String) categoryValue).trim();
+                    if (!category.isEmpty() && !distinctCategories.containsKey(category)) {
+                        distinctCategories.put(category, category);
+                    }
+                }
+            }
+            categories.addAll(distinctCategories.values());
         } catch (RuntimeException e) {
             getServletContext().log("Unable to load the medicine catalogue for administration.", e);
-            request.setAttribute("medicines", new ArrayList<Map<String, Object>>());
+            medicines = new ArrayList<Map<String, Object>>();
+            categories = new ArrayList<String>();
             request.setAttribute("errorMessage", "The medicine catalogue could not be loaded.");
         }
+        request.setAttribute("medicines", medicines);
+        request.setAttribute("categories", categories);
         request.setAttribute("status", request.getParameter("status"));
         forward(request, response, "/WEB-INF/admin/admin_catalog.jsp");
     }
