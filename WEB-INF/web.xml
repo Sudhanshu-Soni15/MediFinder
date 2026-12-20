@@ -47,6 +47,11 @@
     </servlet>
 
     <servlet>
+        <servlet-name>AdminDashboardServlet</servlet-name>
+        <servlet-class>com.medifinder.servlet.AdminDashboardServlet</servlet-class>
+    </servlet>
+
+    <servlet>
         <servlet-name>AdminMedicineCatalogServlet</servlet-name>
         <servlet-class>com.medifinder.servlet.AdminMedicineCatalogServlet</servlet-class>
         <multipart-config>
@@ -84,6 +89,11 @@
     <servlet-mapping>
         <servlet-name>AdminLoginServlet</servlet-name>
         <url-pattern>/admin/login</url-pattern>
+    </servlet-mapping>
+
+    <servlet-mapping>
+        <servlet-name>AdminDashboardServlet</servlet-name>
+        <url-pattern>/admin/dashboard</url-pattern>
     </servlet-mapping>
 
     <servlet-mapping>

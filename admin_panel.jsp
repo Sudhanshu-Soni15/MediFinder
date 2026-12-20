@@ -1,126 +1,13 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions"%>
-<%@ page import="com.medifinder.dao.UserDAO,com.medifinder.dao.PharmacyDAO,com.medifinder.dao.MedicineDAO,java.util.*,java.net.URLEncoder,java.nio.charset.StandardCharsets,java.security.MessageDigest,java.security.SecureRandom,javax.servlet.http.HttpSession,javax.servlet.http.HttpServletResponse"%>
 <%
-  HttpSession adminSession = request.getSession(false);
-  if (adminSession == null || !"ADMIN".equals(adminSession.getAttribute("role"))) {
-    response.sendRedirect("admin_login.jsp");
+  if (!Boolean.TRUE.equals(request.getAttribute("adminDashboardPrepared"))) {
+    request.getRequestDispatcher("/admin/dashboard").forward(request, response);
     return;
   }
-
-  String[] deletionParameters = {"deleteUserId", "deletePharmacyId", "deleteMedicineId"};
-  String selectedDeleteParameter = null;
-  int deletionActionCount = 0;
-  Map<String, String[]> submittedParameters = request.getParameterMap();
-  for (String parameterName : deletionParameters) {
-    if (submittedParameters.containsKey(parameterName)) {
-      selectedDeleteParameter = parameterName;
-      deletionActionCount++;
-    }
-  }
-
-  String requestMethod = request.getMethod();
-  if (!"POST".equalsIgnoreCase(requestMethod) && deletionActionCount > 0) {
-    response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Deletion requires a POST request.");
-    return;
-  }
-
-  if ("POST".equalsIgnoreCase(requestMethod)) {
-    Object storedCsrfToken = adminSession.getAttribute("adminDashboardCsrfToken");
-    String submittedCsrfToken = request.getParameter("_csrf");
-    if (!(storedCsrfToken instanceof String) || submittedCsrfToken == null
-        || !MessageDigest.isEqual(((String) storedCsrfToken).getBytes(StandardCharsets.UTF_8),
-            submittedCsrfToken.getBytes(StandardCharsets.UTF_8))) {
-      response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid security token.");
-      return;
-    }
-
-    if (deletionActionCount != 1) {
-      response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Submit exactly one deletion action.");
-      return;
-    }
-
-    String submittedId = request.getParameter(selectedDeleteParameter);
-    int deletionId;
-    try {
-      deletionId = Integer.parseInt(submittedId == null ? "" : submittedId.trim());
-    } catch (NumberFormatException e) {
-      response.sendError(HttpServletResponse.SC_BAD_REQUEST, "A valid positive deletion ID is required.");
-      return;
-    }
-    if (deletionId <= 0) {
-      response.sendError(HttpServletResponse.SC_BAD_REQUEST, "A valid positive deletion ID is required.");
-      return;
-    }
-
-    UserDAO userDAO = new UserDAO();
-    PharmacyDAO pharmacyDAO = new PharmacyDAO();
-    MedicineDAO medicineDAO = new MedicineDAO();
-    String message;
-    String messageType;
-    try {
-      if ("deleteUserId".equals(selectedDeleteParameter)) {
-        boolean deleted = userDAO.deleteUser(deletionId);
-        message = deleted ? "User deleted successfully" : "Could not delete user";
-      } else if ("deletePharmacyId".equals(selectedDeleteParameter)) {
-        boolean deleted = pharmacyDAO.deletePharmacy(deletionId);
-        message = deleted ? "Pharmacy deleted successfully" : "Could not delete pharmacy";
-      } else {
-        boolean deleted = medicineDAO.deleteMedicine(deletionId);
-        message = deleted ? "Medicine deleted successfully" : "Could not delete medicine";
-      }
-      messageType = message.startsWith("Could not delete") ? "error" : "success";
-    } catch (Exception e) {
-      if ("deleteUserId".equals(selectedDeleteParameter)) {
-        message = "Failed to delete user";
-      } else if ("deletePharmacyId".equals(selectedDeleteParameter)) {
-        message = "Failed to delete pharmacy";
-      } else {
-        message = "Failed to delete medicine";
-      }
-      messageType = "error";
-    }
-
-    response.sendRedirect("admin_panel.jsp?message="
-        + URLEncoder.encode(message, StandardCharsets.UTF_8.name())
-        + "&messageType=" + URLEncoder.encode(messageType, StandardCharsets.UTF_8.name()));
-    return;
-  }
-
-  Object existingCsrfToken = adminSession.getAttribute("adminDashboardCsrfToken");
-  String dashboardCsrfToken;
-  if (existingCsrfToken instanceof String && !((String) existingCsrfToken).isEmpty()) {
-    dashboardCsrfToken = (String) existingCsrfToken;
-  } else {
-    byte[] randomTokenBytes = new byte[32];
-    new SecureRandom().nextBytes(randomTokenBytes);
-    dashboardCsrfToken = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(randomTokenBytes);
-    adminSession.setAttribute("adminDashboardCsrfToken", dashboardCsrfToken);
-  }
-  request.setAttribute("adminDashboardCsrfToken", dashboardCsrfToken);
-
-  String flashMessage = request.getParameter("message");
-  String flashMessageType = request.getParameter("messageType");
-  UserDAO userDAO = new UserDAO();
-  PharmacyDAO pharmacyDAO = new PharmacyDAO();
-  MedicineDAO medicineDAO = new MedicineDAO();
-
-  List<Map<String, String>> users = userDAO.getAllUsers();
-  List<Map<String, String>> pharmacies = pharmacyDAO.getAllPharmacies();
-  Map<String, List<Map<String, String>>> pharmacyMedicines = new LinkedHashMap<String, List<Map<String, String>>>();
-  for (Map<String, String> pharmacy : pharmacies) {
-    String email = pharmacy.get("email");
-    email = email == null ? "" : email.trim();
-    pharmacyMedicines.put(email, email.isEmpty()
-        ? new ArrayList<Map<String, String>>() : medicineDAO.getMedicinesByPharmacy(email));
-  }
-  request.setAttribute("users", users);
-  request.setAttribute("pharmacies", pharmacies);
-  request.setAttribute("pharmacyMedicines", pharmacyMedicines);
-  request.setAttribute("flashMessage", flashMessage);
-  request.setAttribute("flashMessageType", flashMessageType);
-%><c:url var="adminPanelActionUrl" value="/admin_panel.jsp" />
+%>
+<c:url var="adminPanelActionUrl" value="/admin/dashboard" />
 <c:url var="medicineCatalogueUrl" value="/admin/catalogue" />
 <!doctype html>
 <html lang="en">
