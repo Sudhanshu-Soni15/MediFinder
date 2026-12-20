@@ -294,6 +294,23 @@ public boolean updateOrderStatus(String orderId, String pharmacyEmail, String ne
     }
 }
 
+/** Updates an owned order only when its status still matches the expected value. */
+public boolean updateOrderStatusIfCurrent(String orderId, String pharmacyEmail,
+        String expectedStatus, String newStatus) {
+    String sql = "UPDATE " + ORDERS_TABLE + " SET status = ? "
+            + "WHERE order_id = ? AND pharmacy_email = ? AND status = ?";
+    try (Connection connection = DBConnection.getConnection();
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+        statement.setString(1, newStatus);
+        statement.setString(2, orderId);
+        statement.setString(3, pharmacyEmail);
+        statement.setString(4, expectedStatus);
+        return statement.executeUpdate() == 1;
+    } catch (SQLException e) {
+        throw new IllegalStateException("Failed to conditionally update pharmacy order status.", e);
+    }
+}
+
     @SuppressWarnings("unchecked")
     private List<Map<String, String>> castItems(Object value) {
         if (value instanceof List<?>) {

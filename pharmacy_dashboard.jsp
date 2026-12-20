@@ -1,7 +1,40 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ page import="java.util.ArrayList,java.util.List,java.util.Map"%>
-<%@ page import="com.medifinder.dao.MedicineDAO,com.medifinder.dao.OrderDAO"%>
+<%@ page import="com.medifinder.dao.MedicineDAO,com.medifinder.dao.OrderDAO,com.medifinder.dao.MedicineCatalogDAO"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
+<%!
+private String ensurePharmacyCsrfToken(javax.servlet.http.HttpSession session) {
+  Object current = session.getAttribute("pharmacyCsrfToken");
+  if (current instanceof String && !((String) current).isEmpty()) return (String) current;
+  synchronized (session) {
+    current = session.getAttribute("pharmacyCsrfToken");
+    if (current instanceof String && !((String) current).isEmpty()) return (String) current;
+    byte[] bytes = new byte[32];
+    new java.security.SecureRandom().nextBytes(bytes);
+    String token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    session.setAttribute("pharmacyCsrfToken", token);
+    return token;
+  }
+}
+private boolean validPharmacyCsrfToken(javax.servlet.http.HttpSession session, String submitted) {
+  Object expected = session.getAttribute("pharmacyCsrfToken");
+  return expected instanceof String && submitted != null
+      && java.security.MessageDigest.isEqual(
+          ((String) expected).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+          submitted.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+}
+private String nextPharmacyOrderStatus(String action, String currentStatus, String deliveryType) {
+  if ("accept".equals(action) && "PLACED".equals(currentStatus)) return "PREPARING";
+  if ("ready".equals(action) && "PREPARING".equals(currentStatus)) return "READY";
+  if ("dispatch".equals(action) && "Home Delivery".equals(deliveryType)
+      && "READY".equals(currentStatus)) return "OUT FOR DELIVERY";
+  if ("complete".equals(action) && "Pickup from Pharmacy".equals(deliveryType)
+      && "READY".equals(currentStatus)) return "COMPLETED";
+  if ("complete".equals(action) && "Home Delivery".equals(deliveryType)
+      && "OUT FOR DELIVERY".equals(currentStatus)) return "COMPLETED";
+  return null;
+}
+%>
 <%
 if (session.getAttribute("userEmail") == null || !"PHARMACY".equals(session.getAttribute("role"))) {
   response.sendRedirect("login.jsp");
@@ -11,73 +44,129 @@ if (session.getAttribute("userEmail") == null || !"PHARMACY".equals(session.getA
 String pharmacyEmail = String.valueOf(session.getAttribute("userEmail"));
 MedicineDAO medicineDAO = new MedicineDAO();
 OrderDAO orderDAO = new OrderDAO();
-
-String deleteId = request.getParameter("deleteId");
 String dashboardMessage = null;
 String dashboardMessageType = null;
 boolean isPost = "POST".equalsIgnoreCase(request.getMethod());
+boolean deleteRequest = request.getParameterMap().containsKey("deleteId");
+boolean hasOrderId = request.getParameterMap().containsKey("orderId");
+boolean hasOrderAction = request.getParameterMap().containsKey("orderAction");
+boolean orderRequest = hasOrderId || hasOrderAction;
 
-if (deleteId != null && !deleteId.trim().isEmpty()) {
-  boolean deleted = medicineDAO.deleteMedicine(deleteId.trim(), pharmacyEmail);
-  if (deleted) {
-    response.sendRedirect("pharmacy_dashboard.jsp");
-    return;
-  } else {
-    dashboardMessage = "Could not delete medicine (not found or not yours).";
-    dashboardMessageType = "error";
-  }
+if ((deleteRequest || orderRequest) && !isPost) {
+  response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+  return;
 }
+if (deleteRequest || orderRequest) {
+  if (!validPharmacyCsrfToken(session, request.getParameter("_csrf"))) {
+    response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid security token.");
+    return;
+  }
+  if (deleteRequest && orderRequest) {
+    response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Submit one pharmacy action at a time.");
+    return;
+  }
 
-if (isPost && request.getParameter("orderId") != null && request.getParameter("orderAction") != null) {
+  if (deleteRequest) {
+    String deleteId = request.getParameter("deleteId");
+    if (deleteId == null || !deleteId.trim().matches("[1-9][0-9]*")) {
+      response.sendRedirect("pharmacy_dashboard.jsp?operation=delete-invalid");
+      return;
+    }
+    try {
+      int medicineId = Integer.parseInt(deleteId.trim());
+      boolean deleted = medicineDAO.deletePharmacyMedicine(medicineId, pharmacyEmail);
+      response.sendRedirect("pharmacy_dashboard.jsp?operation=" + (deleted ? "medicine-deleted" : "delete-failed"));
+    } catch (NumberFormatException ex) {
+      response.sendRedirect("pharmacy_dashboard.jsp?operation=delete-invalid");
+    } catch (RuntimeException ex) {
+      application.log("Could not delete pharmacy medicine listing.", ex);
+      response.sendRedirect("pharmacy_dashboard.jsp?operation=delete-failed");
+    }
+    return;
+  }
+
+  if (!hasOrderId || !hasOrderAction) {
+    response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Order ID and action are required.");
+    return;
+  }
   String orderId = request.getParameter("orderId");
   String orderAction = request.getParameter("orderAction");
-
-  // Determine target status from action
-  String newStatus = null;
-  String currentStatus = orderDAO.getOrderStatusForUser(orderId, null); // we'll fetch below
-
-  // Re-fetch to validate transition
-  List<Map<String, Object>> allOrders = orderDAO.getPharmacyOrders(pharmacyEmail);
-  Map<String, Object> targetOrder = null;
-  for (Map<String, Object> o : allOrders) {
-    if (orderId.equals(String.valueOf(o.get("orderId")))) {
-      targetOrder = o;
-      break;
-    }
+  if (orderId == null || !orderId.matches("[A-Za-z0-9_-]{1,60}")) {
+    response.sendRedirect("pharmacy_dashboard.jsp?operation=order-invalid");
+    return;
   }
 
-  if (targetOrder != null) {
-    String status = String.valueOf(targetOrder.get("status"));
-    String deliveryType = String.valueOf(targetOrder.get("deliveryType"));
-
-    if ("accept".equals(orderAction) && "PLACED".equals(status)) {
-      newStatus = "PREPARING";
-      dashboardMessage = "Order accepted successfully.";
-      dashboardMessageType = "success";
-    } else if ("ready".equals(orderAction) && "PREPARING".equals(status)) {
-      newStatus = "READY";
-      dashboardMessage = "Order marked ready.";
-      dashboardMessageType = "success";
-    } else if ("dispatch".equals(orderAction) && "Home Delivery".equals(deliveryType) && "READY".equals(status)) {
-      newStatus = "OUT FOR DELIVERY";
-      dashboardMessage = "Order marked out for delivery.";
-      dashboardMessageType = "success";
-    } else if ("complete".equals(orderAction) && ("READY".equals(status) || "OUT FOR DELIVERY".equals(status))) {
-      newStatus = "COMPLETED";
-      dashboardMessage = "Order marked completed.";
-      dashboardMessageType = "success";
+  String operationResult = "order-invalid";
+  try {
+    List<Map<String, Object>> ownedOrders = orderDAO.getPharmacyOrders(pharmacyEmail);
+    Map<String, Object> targetOrder = null;
+    for (Map<String, Object> order : ownedOrders) {
+      if (orderId.equals(String.valueOf(order.get("orderId")))) {
+        targetOrder = order;
+        break;
+      }
+    }
+    if (targetOrder == null) {
+      operationResult = "order-not-found";
     } else {
-      dashboardMessage = "Selected status change is not valid.";
-      dashboardMessageType = "error";
-    }
+      String currentStatus = String.valueOf(targetOrder.get("status"));
+      String deliveryType = String.valueOf(targetOrder.get("deliveryType"));
+      String newStatus = nextPharmacyOrderStatus(orderAction, currentStatus, deliveryType);
 
-    if (newStatus != null) {
-      orderDAO.updateOrderStatus(orderId, pharmacyEmail, newStatus);
+      if (newStatus != null) {
+        boolean updated = orderDAO.updateOrderStatusIfCurrent(orderId, pharmacyEmail, currentStatus, newStatus);
+        operationResult = updated ? "order-updated" : "order-stale";
+      }
     }
-  } else {
-    dashboardMessage = "Order not found.";
-    dashboardMessageType = "error";
+  } catch (RuntimeException ex) {
+    application.log("Could not update pharmacy order status.", ex);
+    operationResult = "order-failed";
   }
+  response.sendRedirect("pharmacy_dashboard.jsp?operation=" + operationResult);
+  return;
+}
+
+String pharmacyCsrfToken = ensurePharmacyCsrfToken(session);
+List<Map<String, Object>> catalogueMedicines = new ArrayList<Map<String, Object>>();
+try {
+  catalogueMedicines = new MedicineCatalogDAO().getAllActiveMedicines();
+} catch (RuntimeException ex) {
+  application.log("Could not load active medicine catalogue for pharmacy dashboard.", ex);
+}
+
+if ("added".equals(request.getParameter("listing"))) {
+  dashboardMessage = "Medicine listing added successfully.";
+  dashboardMessageType = "success";
+} else if ("updated".equals(request.getParameter("listing"))) {
+  dashboardMessage = "Medicine listing updated successfully.";
+  dashboardMessageType = "success";
+}
+
+String operation = request.getParameter("operation");
+if ("medicine-deleted".equals(operation)) {
+  dashboardMessage = "Medicine deleted successfully.";
+  dashboardMessageType = "success";
+} else if ("delete-invalid".equals(operation)) {
+  dashboardMessage = "Select a valid medicine listing to delete.";
+  dashboardMessageType = "error";
+} else if ("delete-failed".equals(operation)) {
+  dashboardMessage = "Could not delete medicine (not found or not yours).";
+  dashboardMessageType = "error";
+} else if ("order-updated".equals(operation)) {
+  dashboardMessage = "Order status updated successfully.";
+  dashboardMessageType = "success";
+} else if ("order-invalid".equals(operation)) {
+  dashboardMessage = "Selected status change is not valid.";
+  dashboardMessageType = "error";
+} else if ("order-not-found".equals(operation)) {
+  dashboardMessage = "Order not found.";
+  dashboardMessageType = "error";
+} else if ("order-stale".equals(operation)) {
+  dashboardMessage = "This order changed. Refresh the dashboard before updating it again.";
+  dashboardMessageType = "error";
+} else if ("order-failed".equals(operation)) {
+  dashboardMessage = "Could not update order status. Please try again.";
+  dashboardMessageType = "error";
 }
 
 List<Map<String, String>> pharmacyMedicines = medicineDAO.getMedicinesByPharmacy(pharmacyEmail);
@@ -87,6 +176,8 @@ request.setAttribute("pharmacyMedicines", pharmacyMedicines);
 request.setAttribute("pharmacyMedicineCount", Integer.valueOf(pharmacyMedicines.size()));
 request.setAttribute("pharmacyOrders", pharmacyOrders);
 request.setAttribute("pharmacyOrderCount", Integer.valueOf(pharmacyOrders.size()));
+request.setAttribute("catalogueMedicines", catalogueMedicines);
+request.setAttribute("pharmacyCsrfToken", pharmacyCsrfToken);
 request.setAttribute("dashboardMessage", dashboardMessage);
 request.setAttribute("dashboardMessageType", dashboardMessageType);
 %>
@@ -162,9 +253,83 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                 Manage your pharmacy listings and keep medicines visible to MediFinder users.
               </p>
             </div>
-            <a href="add_medicine.jsp" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
+            <button id="openMedicineCatalogue" type="button" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
               Add Medicine
-            </a>
+            </button>
+          </div>
+
+          <div id="medicineCatalogueModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/60 p-4" role="dialog" aria-modal="true" aria-labelledby="medicineCatalogueTitle">
+            <div class="glass max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-8">
+              <div class="flex items-start justify-between gap-4">
+                <div>
+                  <p class="text-xs font-semibold uppercase tracking-[0.2em] text-teal">Shared Admin catalogue</p>
+                  <h2 id="medicineCatalogueTitle" class="mt-2 text-2xl font-bold text-ink">Select a medicine</h2>
+                  <p class="mt-2 text-sm text-slate-600">Choose a shared product, then enter your pharmacy's price and stock.</p>
+                </div>
+                <button id="closeMedicineCatalogue" type="button" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600" aria-label="Close medicine catalogue">Close</button>
+              </div>
+
+              <c:choose>
+                <c:when test="${empty catalogueMedicines}">
+                  <div class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-600">
+                    No active catalogue medicines are available right now.
+                  </div>
+                </c:when>
+                <c:otherwise>
+                  <label for="catalogueSearch" class="mt-6 mb-2 block text-sm font-semibold text-ink">Search medicines</label>
+                  <input id="catalogueSearch" type="search" placeholder="Search product, brand, ingredient or manufacturer..." class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" />
+                  <p id="catalogueNoMatches" class="mt-4 hidden rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">No active medicines match your search.</p>
+
+                  <div id="catalogueChoices" class="mt-4 grid max-h-64 gap-3 overflow-y-auto sm:grid-cols-2">
+                    <c:forEach var="catalogueMedicine" items="${catalogueMedicines}">
+                      <c:set var="catalogueSearchText" value="${catalogueMedicine.medicine_name} ${catalogueMedicine.generic_name} ${catalogueMedicine.brand_name} ${catalogueMedicine.manufacturer} ${catalogueMedicine.strength} ${catalogueMedicine.dosage_form} ${catalogueMedicine.package_description}" />
+                      <article class="catalogue-choice rounded-2xl border border-slate-200 bg-white p-4" data-search="<c:out value='${catalogueSearchText}' />">
+                        <h3 class="font-bold text-ink"><c:out value="${catalogueMedicine.medicine_name}" /></h3>
+                        <p class="mt-1 text-xs text-slate-500">
+                          <c:if test="${not empty catalogueMedicine.brand_name}">Brand: <c:out value="${catalogueMedicine.brand_name}" /> · </c:if>
+                          <c:if test="${not empty catalogueMedicine.generic_name}">Salt: <c:out value="${catalogueMedicine.generic_name}" /></c:if>
+                        </p>
+                        <p class="mt-2 text-xs text-slate-600">
+                          <c:if test="${not empty catalogueMedicine.manufacturer}"><c:out value="${catalogueMedicine.manufacturer}" /> · </c:if>
+                          <c:if test="${not empty catalogueMedicine.strength}"><c:out value="${catalogueMedicine.strength}" /> </c:if>
+                          <c:if test="${not empty catalogueMedicine.dosage_form}"><c:out value="${catalogueMedicine.dosage_form}" /> · </c:if>
+                          <c:out value="${catalogueMedicine.package_description}" />
+                        </p>
+                        <button type="button" class="select-catalogue-medicine mt-3 rounded-xl bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-100"
+                          data-catalog-id="<c:out value='${catalogueMedicine.catalog_id}' />"
+                          data-name="<c:out value='${catalogueMedicine.medicine_name}' />"
+                          data-brand="<c:out value='${catalogueMedicine.brand_name}' />"
+                          data-generic="<c:out value='${catalogueMedicine.generic_name}' />"
+                          data-manufacturer="<c:out value='${catalogueMedicine.manufacturer}' />"
+                          data-strength="<c:out value='${catalogueMedicine.strength}' />"
+                          data-dosage="<c:out value='${catalogueMedicine.dosage_form}' />"
+                          data-package="<c:out value='${catalogueMedicine.package_description}' />"
+                          data-category="<c:out value='${catalogueMedicine.category}' />">Select medicine</button>
+                      </article>
+                    </c:forEach>
+                  </div>
+
+                  <form id="catalogueListingForm" method="post" action="add_medicine.jsp" class="mt-6 rounded-2xl border border-orange-100 bg-orange-50/50 p-4 sm:p-5">
+                    <input id="selectedCatalogId" type="hidden" name="catalog_id" value="" />
+                    <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
+                    <h3 class="font-bold text-ink">Selected product</h3>
+                    <p id="selectedMedicineName" class="mt-2 text-lg font-semibold text-slate-400">Choose a medicine above</p>
+                    <p id="selectedMedicineDetails" class="mt-1 text-sm text-slate-500">Shared product details are read-only.</p>
+                    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label for="listingPrice" class="mb-2 block text-sm font-semibold text-ink">Your selling price (₹)</label>
+                        <input id="listingPrice" name="price" type="number" min="0.01" step="0.01" required class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm" />
+                      </div>
+                      <div>
+                        <label for="listingStock" class="mb-2 block text-sm font-semibold text-ink">Available stock</label>
+                        <input id="listingStock" name="stock" type="number" min="0" step="1" required class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm" />
+                      </div>
+                    </div>
+                    <button id="submitCatalogueListing" type="submit" disabled class="mt-4 rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-5 py-3 text-sm font-semibold text-white shadow-md disabled:cursor-not-allowed disabled:opacity-50">Add to my inventory</button>
+                  </form>
+                </c:otherwise>
+              </c:choose>
+            </div>
           </div>
 
           <section class="glass mt-10 rounded-3xl p-6 shadow-soft sm:p-8">
@@ -191,9 +356,6 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                   <c:url var="editMedicineUrl" value="/edit_medicine.jsp">
                     <c:param name="id" value="${medicine.id}" />
                   </c:url>
-                  <c:url var="deleteMedicineUrl" value="/pharmacy_dashboard.jsp">
-                    <c:param name="deleteId" value="${medicine.id}" />
-                  </c:url>
                   <article class="rounded-3xl border p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl ${medicine.stock lt 10 ? 'border-red-200 bg-red-50/80' : 'border-white/80 bg-white/90'}">
                     <div class="flex items-start justify-between gap-4">
                       <div>
@@ -218,9 +380,11 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                       <a href="${editMedicineUrl}" class="inline-flex items-center justify-center rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
                         Edit
                       </a>
-                      <a href="${deleteMedicineUrl}" class="inline-flex items-center justify-center rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100">
-                        Delete
-                      </a>
+                      <form method="post" action="pharmacy_dashboard.jsp">
+                        <input type="hidden" name="deleteId" value="<c:out value='${medicine.id}' />" />
+                        <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
+                        <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 transition hover:border-red-300 hover:bg-red-100">Delete</button>
+                      </form>
                     </div>
                   </article>
                 </c:forEach>
@@ -383,6 +547,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                         <form method="post" action="pharmacy_dashboard.jsp">
                           <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                           <input type="hidden" name="orderAction" value="accept" />
+                          <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
                           <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200/60 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60">
                             Accept Order
                           </button>
@@ -393,6 +558,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                         <form method="post" action="pharmacy_dashboard.jsp">
                           <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                           <input type="hidden" name="orderAction" value="ready" />
+                          <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
                           <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-orange-100 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60">
                             Mark Ready
                           </button>
@@ -403,6 +569,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                         <form method="post" action="pharmacy_dashboard.jsp">
                           <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                           <input type="hidden" name="orderAction" value="dispatch" />
+                          <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
                           <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-100 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:opacity-60">
                             Out for Delivery
                           </button>
@@ -413,6 +580,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                         <form method="post" action="pharmacy_dashboard.jsp">
                           <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                           <input type="hidden" name="orderAction" value="complete" />
+                          <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
                           <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-100 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-60">
                             Completed
                           </button>
@@ -430,6 +598,71 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
 
     <jsp:include page="/includes/footer.jsp" />
   </div>
+  <script>
+    (function () {
+      const modal = document.getElementById("medicineCatalogueModal");
+      const openButton = document.getElementById("openMedicineCatalogue");
+      const closeButton = document.getElementById("closeMedicineCatalogue");
+      if (!modal || !openButton || !closeButton) return;
+
+      const searchInput = document.getElementById("catalogueSearch");
+      const choices = Array.prototype.slice.call(document.querySelectorAll(".catalogue-choice"));
+      const noMatches = document.getElementById("catalogueNoMatches");
+      const catalogIdInput = document.getElementById("selectedCatalogId");
+      const selectedName = document.getElementById("selectedMedicineName");
+      const selectedDetails = document.getElementById("selectedMedicineDetails");
+      const submitButton = document.getElementById("submitCatalogueListing");
+
+      function closeModal() {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        openButton.focus();
+      }
+
+      openButton.addEventListener("click", function () {
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        if (searchInput) searchInput.focus();
+      });
+      closeButton.addEventListener("click", closeModal);
+      modal.addEventListener("click", function (event) {
+        if (event.target === modal) closeModal();
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !modal.classList.contains("hidden")) closeModal();
+      });
+
+      if (searchInput) {
+        searchInput.addEventListener("input", function () {
+          const query = searchInput.value.trim().toLowerCase();
+          let visibleCount = 0;
+          choices.forEach(function (choice) {
+            const visible = (choice.getAttribute("data-search") || "").toLowerCase().includes(query);
+            choice.classList.toggle("hidden", !visible);
+            if (visible) visibleCount += 1;
+          });
+          if (noMatches) noMatches.classList.toggle("hidden", visibleCount !== 0);
+        });
+      }
+
+      document.querySelectorAll(".select-catalogue-medicine").forEach(function (button) {
+        button.addEventListener("click", function () {
+          catalogIdInput.value = button.dataset.catalogId || "";
+          selectedName.textContent = button.dataset.name || "Selected medicine";
+          const details = [
+            button.dataset.brand ? "Brand: " + button.dataset.brand : "",
+            button.dataset.generic ? "Salt: " + button.dataset.generic : "",
+            button.dataset.manufacturer || "",
+            [button.dataset.strength, button.dataset.dosage].filter(Boolean).join(" "),
+            button.dataset.package || "",
+            button.dataset.category ? "Category: " + button.dataset.category : ""
+          ].filter(Boolean);
+          selectedDetails.textContent = details.length ? details.join(" · ") : "Shared product details are read-only.";
+          submitButton.disabled = !catalogIdInput.value;
+        });
+      });
+    })();
+  </script>
 </body>
 
 </html>

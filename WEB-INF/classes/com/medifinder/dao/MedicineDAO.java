@@ -273,7 +273,7 @@ if (availability) {
     public List<Map<String, String>> getMedicinesByPharmacy(String pharmacyEmail) {
     List<Map<String, String>> medicines = new ArrayList<Map<String, String>>();
     String sql = "SELECT medicine_id, medicine_name, price, stock, distance, rating, "
-            + "pharmacy_email, pharmacy_name, tablets_per_strip, strip_info "
+            + "pharmacy_email, pharmacy_name, tablets_per_strip, strip_info, catalog_id "
             + "FROM public.medicines WHERE pharmacy_email = ? ORDER BY medicine_name ASC";
 
     try (Connection connection = DBConnection.getConnection();
@@ -292,6 +292,7 @@ if (availability) {
                 row.put("pharmacyName", value(resultSet, "pharmacy_name"));
                 row.put("tabletsPerStrip", value(resultSet, "tablets_per_strip"));
                 row.put("stripInfo", value(resultSet, "strip_info"));
+                row.put("catalogId", value(resultSet, "catalog_id"));
                 medicines.add(row);
             }
         }
@@ -318,6 +319,112 @@ public boolean addMedicine(String pharmacyEmail, String pharmacyName, String med
         return statement.executeUpdate() > 0;
     } catch (SQLException e) {
         throw new IllegalStateException("Failed to add medicine to database.", e);
+    }
+}
+
+/** Adds a pharmacy listing using shared product details from an active catalogue record. */
+public boolean addCatalogueMedicineListing(int catalogId, String pharmacyEmail, String pharmacyName,
+        BigDecimal price, int stock) {
+    String catalogueSql = "SELECT medicine_name, category, manufacturer, description, "
+            + "package_description, units_per_pack, is_active "
+            + "FROM public.medicine_catalog WHERE catalog_id = ? FOR UPDATE";
+    String duplicateSql = "SELECT 1 FROM public.medicines WHERE catalog_id = ? AND pharmacy_email = ?";
+    String insertSql = "INSERT INTO public.medicines "
+            + "(catalog_id, medicine_name, description, manufacturer, category, price, stock, "
+            + "pharmacy_email, pharmacy_name, tablets_per_strip, strip_info) "
+            + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+    try (Connection connection = DBConnection.getConnection()) {
+        boolean previousAutoCommit = connection.getAutoCommit();
+        connection.setAutoCommit(false);
+        try {
+            String medicineName;
+            String manufacturer;
+            String category;
+            String description;
+            String packageDescription;
+            int unitsPerPack;
+            try (PreparedStatement catalogueStatement = connection.prepareStatement(catalogueSql)) {
+                catalogueStatement.setInt(1, catalogId);
+                try (ResultSet resultSet = catalogueStatement.executeQuery()) {
+                    if (!resultSet.next() || !resultSet.getBoolean("is_active")) {
+                        connection.rollback();
+                        return false;
+                    }
+                    medicineName = resultSet.getString("medicine_name");
+                    manufacturer = resultSet.getString("manufacturer");
+                    category = resultSet.getString("category");
+                    description = resultSet.getString("description");
+                    packageDescription = resultSet.getString("package_description");
+                    int units = resultSet.getInt("units_per_pack");
+                    unitsPerPack = resultSet.wasNull() || units <= 0 ? 10 : units;
+                }
+            }
+
+            try (PreparedStatement duplicateStatement = connection.prepareStatement(duplicateSql)) {
+                duplicateStatement.setInt(1, catalogId);
+                duplicateStatement.setString(2, pharmacyEmail);
+                try (ResultSet resultSet = duplicateStatement.executeQuery()) {
+                    if (resultSet.next()) {
+                        connection.rollback();
+                        return false;
+                    }
+                }
+            }
+
+            try (PreparedStatement insertStatement = connection.prepareStatement(insertSql)) {
+                insertStatement.setInt(1, catalogId);
+                insertStatement.setString(2, medicineName);
+                insertStatement.setString(3, description);
+                insertStatement.setString(4, manufacturer);
+                insertStatement.setString(5, category);
+                insertStatement.setBigDecimal(6, price);
+                insertStatement.setInt(7, stock);
+                insertStatement.setString(8, pharmacyEmail);
+                insertStatement.setString(9, pharmacyName);
+                insertStatement.setInt(10, unitsPerPack);
+                insertStatement.setString(11, packageDescription);
+                boolean inserted = insertStatement.executeUpdate() == 1;
+                if (inserted) {
+                    connection.commit();
+                } else {
+                    connection.rollback();
+                }
+                return inserted;
+            }
+        } catch (SQLException e) {
+            try {
+                connection.rollback();
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        } finally {
+            try {
+                connection.setAutoCommit(previousAutoCommit);
+            } catch (SQLException ignored) {
+                // The connection is closing; do not hide the original operation result.
+            }
+        }
+    } catch (SQLException e) {
+        throw new IllegalStateException("Failed to add catalogue medicine listing.", e);
+    }
+}
+
+/** Updates only price and stock for a pharmacy-owned catalogue listing. */
+public boolean updateCatalogueMedicineListing(int medicineId, String pharmacyEmail,
+        BigDecimal price, int stock) {
+    String sql = "UPDATE public.medicines SET price = ?, stock = ? "
+            + "WHERE medicine_id = ? AND pharmacy_email = ? AND catalog_id IS NOT NULL";
+    try (Connection connection = DBConnection.getConnection();
+         PreparedStatement statement = connection.prepareStatement(sql)) {
+        statement.setBigDecimal(1, price);
+        statement.setInt(2, stock);
+        statement.setInt(3, medicineId);
+        statement.setString(4, pharmacyEmail);
+        return statement.executeUpdate() == 1;
+    } catch (SQLException e) {
+        throw new IllegalStateException("Failed to update catalogue medicine listing.", e);
     }
 }
 
@@ -354,6 +461,60 @@ public boolean deleteMedicine(String medicineId, String pharmacyEmail) {
         return false;
     } catch (SQLException e) {
         throw new IllegalStateException("Failed to delete medicine from database.", e);
+    }
+}
+
+/** Deletes one pharmacy-owned listing and its cart rows, preserving order history. */
+public boolean deletePharmacyMedicine(int medicineId, String pharmacyEmail) {
+    if (medicineId <= 0) {
+        return false;
+    }
+    String ownedMedicineSql = "SELECT 1 FROM public.medicines "
+            + "WHERE medicine_id = ? AND pharmacy_email = ? FOR UPDATE";
+    String deleteCartSql = "DELETE FROM public.mf_cart_items WHERE medicine_id = ?";
+    String deleteMedicineSql = "DELETE FROM public.medicines "
+            + "WHERE medicine_id = ? AND pharmacy_email = ?";
+
+    try (Connection connection = DBConnection.getConnection()) {
+        connection.setAutoCommit(false);
+        try {
+            try (PreparedStatement ownershipStatement = connection.prepareStatement(ownedMedicineSql)) {
+                ownershipStatement.setInt(1, medicineId);
+                ownershipStatement.setString(2, pharmacyEmail);
+                try (ResultSet resultSet = ownershipStatement.executeQuery()) {
+                    if (!resultSet.next()) {
+                        connection.rollback();
+                        return false;
+                    }
+                }
+            }
+
+            try (PreparedStatement cartStatement = connection.prepareStatement(deleteCartSql)) {
+                cartStatement.setString(1, String.valueOf(medicineId));
+                cartStatement.executeUpdate();
+            }
+
+            try (PreparedStatement medicineStatement = connection.prepareStatement(deleteMedicineSql)) {
+                medicineStatement.setInt(1, medicineId);
+                medicineStatement.setString(2, pharmacyEmail);
+                boolean deleted = medicineStatement.executeUpdate() == 1;
+                if (deleted) {
+                    connection.commit();
+                } else {
+                    connection.rollback();
+                }
+                return deleted;
+            }
+        } catch (SQLException e) {
+            try {
+                connection.rollback();
+            } catch (SQLException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        }
+    } catch (SQLException e) {
+        throw new IllegalStateException("Failed to delete pharmacy medicine listing.", e);
     }
 }
 

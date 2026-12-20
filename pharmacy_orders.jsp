@@ -2,12 +2,28 @@
 <%@ page import="java.util.List,java.util.Map"%>
 <%@ page import="com.medifinder.dao.OrderDAO"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
+<%!
+private String ensurePharmacyCsrfToken(javax.servlet.http.HttpSession session) {
+  Object current = session.getAttribute("pharmacyCsrfToken");
+  if (current instanceof String && !((String) current).isEmpty()) return (String) current;
+  synchronized (session) {
+    current = session.getAttribute("pharmacyCsrfToken");
+    if (current instanceof String && !((String) current).isEmpty()) return (String) current;
+    byte[] bytes = new byte[32];
+    new java.security.SecureRandom().nextBytes(bytes);
+    String token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    session.setAttribute("pharmacyCsrfToken", token);
+    return token;
+  }
+}
+%>
 <%
 if (session.getAttribute("userEmail") == null || !"PHARMACY".equals(session.getAttribute("role"))) {
   response.sendRedirect("login.jsp");
   return;
 }
 String pharmacyEmail = String.valueOf(session.getAttribute("userEmail"));
+request.setAttribute("pharmacyCsrfToken", ensurePharmacyCsrfToken(session));
 OrderDAO orderDAO = new OrderDAO();
 List<Map<String, Object>> pharmacyOrders = orderDAO.getPharmacyOrders(pharmacyEmail);
 request.setAttribute("pharmacyOrders", pharmacyOrders);
@@ -223,6 +239,7 @@ request.setAttribute("pharmacyOrders", pharmacyOrders);
               <form method="post" action="pharmacy_dashboard.jsp">
                 <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                 <input type="hidden" name="orderAction" value="accept" />
+                <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
                 <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200/60 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60">
                   Accept Order
                 </button>
@@ -232,6 +249,7 @@ request.setAttribute("pharmacyOrders", pharmacyOrders);
               <form method="post" action="pharmacy_dashboard.jsp">
                 <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                 <input type="hidden" name="orderAction" value="ready" />
+                <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
                 <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-orange-300 hover:bg-orange-100 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60">
                   Mark Ready
                 </button>
@@ -241,6 +259,7 @@ request.setAttribute("pharmacyOrders", pharmacyOrders);
               <form method="post" action="pharmacy_dashboard.jsp">
                 <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                 <input type="hidden" name="orderAction" value="dispatch" />
+                <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
                 <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:bg-indigo-100 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:opacity-60">
                   Out for Delivery
                 </button>
@@ -250,6 +269,7 @@ request.setAttribute("pharmacyOrders", pharmacyOrders);
               <form method="post" action="pharmacy_dashboard.jsp">
                 <input type="hidden" name="orderId" value="<c:out value='${order.orderId}' />" />
                 <input type="hidden" name="orderAction" value="complete" />
+                <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
                 <button type="submit" class="inline-flex w-full items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-emerald-100 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-60">
                   Completed
                 </button>

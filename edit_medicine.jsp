@@ -1,6 +1,28 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
-<%@ page import="java.util.List,java.util.Map,com.medifinder.dao.MedicineDAO"%>
+<%@ page import="java.util.List,java.util.Map,java.math.BigDecimal,com.medifinder.dao.MedicineDAO,com.medifinder.dao.MedicineCatalogDAO"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
+<%!
+private String ensurePharmacyCsrfToken(javax.servlet.http.HttpSession session) {
+  Object current = session.getAttribute("pharmacyCsrfToken");
+  if (current instanceof String && !((String) current).isEmpty()) return (String) current;
+  synchronized (session) {
+    current = session.getAttribute("pharmacyCsrfToken");
+    if (current instanceof String && !((String) current).isEmpty()) return (String) current;
+    byte[] bytes = new byte[32];
+    new java.security.SecureRandom().nextBytes(bytes);
+    String token = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    session.setAttribute("pharmacyCsrfToken", token);
+    return token;
+  }
+}
+private boolean validPharmacyCsrfToken(javax.servlet.http.HttpSession session, String submitted) {
+  Object expected = session.getAttribute("pharmacyCsrfToken");
+  return expected instanceof String && submitted != null
+      && java.security.MessageDigest.isEqual(
+          ((String) expected).getBytes(java.nio.charset.StandardCharsets.UTF_8),
+          submitted.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+}
+%>
 <%
 if (session.getAttribute("userEmail") == null || !"PHARMACY".equals(session.getAttribute("role"))) {
   response.sendRedirect("login.jsp");
@@ -22,55 +44,107 @@ medicineName = medicineName == null ? "" : medicineName.trim();
 price = price == null ? "" : price.trim();
 stock = stock == null ? "" : stock.trim();
 
-if (medicineId.isEmpty()) {
+if (!isPost && !"GET".equalsIgnoreCase(request.getMethod())) {
+  response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+  return;
+}
+if (isPost && !validPharmacyCsrfToken(session, request.getParameter("_csrf"))) {
+  response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid security token.");
+  return;
+}
+String pharmacyCsrfToken = isPost
+    ? (String) session.getAttribute("pharmacyCsrfToken") : ensurePharmacyCsrfToken(session);
+if (!medicineId.matches("[1-9][0-9]*")) {
   response.sendRedirect("pharmacy_dashboard.jsp");
   return;
 }
 
-// Load existing medicine from DB to pre-fill the form on GET
+Map<String, String> existing = null;
+List<Map<String, String>> myMedicines = medicineDAO.getMedicinesByPharmacy(pharmacyEmail);
+for (Map<String, String> medicine : myMedicines) {
+  if (medicineId.equals(medicine.get("id"))) {
+    existing = medicine;
+    break;
+  }
+}
+if (existing == null) {
+  response.sendRedirect("pharmacy_dashboard.jsp");
+  return;
+}
+
+String catalogIdText = existing.get("catalogId");
+boolean catalogueLinked = catalogIdText != null && !catalogIdText.trim().isEmpty();
+Map<String, Object> catalogueMedicine = null;
+if (catalogueLinked) {
+  try {
+    catalogueMedicine = new MedicineCatalogDAO().getMedicineByCatalogId(Integer.parseInt(catalogIdText));
+  } catch (NumberFormatException ex) {
+    catalogueMedicine = null;
+  } catch (RuntimeException ex) {
+    application.log("Could not load shared medicine details for pharmacy listing.", ex);
+    catalogueMedicine = null;
+  }
+  if (catalogueMedicine == null && !isPost) {
+    error = "Shared catalogue product details could not be loaded.";
+  }
+}
+
 if (!isPost) {
-  List<Map<String, String>> myMedicines = medicineDAO.getMedicinesByPharmacy(pharmacyEmail);
-  Map<String, String> existing = null;
-  for (Map<String, String> m : myMedicines) {
-    if (medicineId.equals(m.get("id"))) {
-      existing = m;
-      break;
-    }
-  }
-  if (existing == null) {
-    response.sendRedirect("pharmacy_dashboard.jsp");
-    return;
-  }
   medicineName = existing.get("name") == null ? "" : existing.get("name");
   price = existing.get("price") == null ? "" : existing.get("price");
   stock = existing.get("stock") == null ? "" : existing.get("stock");
 }
 
 if (isPost) {
-  if (medicineName.isEmpty() || price.isEmpty() || stock.isEmpty()) {
-    error = "All fields are required.";
-  } else if (!price.matches("\\d+(\\.\\d{1,2})?")) {
-    error = "Enter a valid price.";
+  if (catalogueLinked && catalogueMedicine == null) {
+    error = "Shared catalogue product details could not be loaded.";
+  } else if ((!catalogueLinked && medicineName.isEmpty()) || price.isEmpty() || stock.isEmpty()) {
+    error = "Enter a medicine name where editable, a selling price and stock.";
+  } else if (!price.matches("[0-9]+(?:\\.[0-9]{1,2})?")) {
+    error = "Enter a valid positive selling price.";
   } else if (!stock.matches("\\d+")) {
-    error = "Stock must be a whole number.";
+    error = "Stock must be a non-negative whole number.";
   } else {
-    boolean updated = medicineDAO.updateMedicine(
-        medicineId, pharmacyEmail, medicineName,
-        Double.parseDouble(price), Integer.parseInt(stock), 10, "1 strip = 10 tablets");
-    if (updated) {
-      response.sendRedirect("pharmacy_dashboard.jsp");
-      return;
-    } else {
-      error = "Could not update medicine. It may not belong to your pharmacy.";
+    try {
+      BigDecimal sellingPrice = new BigDecimal(price);
+      if (sellingPrice.compareTo(BigDecimal.ZERO) <= 0) {
+        error = "Enter a valid positive selling price.";
+      } else {
+        int availableStock = Integer.parseInt(stock);
+        int listingId = Integer.parseInt(medicineId);
+        boolean updated;
+        if (catalogueLinked) {
+          updated = medicineDAO.updateCatalogueMedicineListing(
+              listingId, pharmacyEmail, sellingPrice, availableStock);
+        } else {
+          updated = medicineDAO.updateMedicine(
+              medicineId, pharmacyEmail, medicineName, sellingPrice.doubleValue(),
+              availableStock, 10, "1 strip = 10 tablets");
+        }
+        if (updated) {
+          response.sendRedirect("pharmacy_dashboard.jsp?listing=updated");
+          return;
+        }
+        error = "Could not update medicine. It may not belong to your pharmacy.";
+      }
+    } catch (NumberFormatException ex) {
+      error = "Enter a valid selling price and non-negative whole stock value.";
+    } catch (RuntimeException ex) {
+      application.log("Could not update pharmacy medicine listing.", ex);
+      error = "The medicine listing could not be updated. Please try again.";
     }
   }
 }
 
 request.setAttribute("error", error);
 request.setAttribute("medicineFormId", medicineId);
-request.setAttribute("medicineFormName", medicineName);
+request.setAttribute("medicineFormName", catalogueLinked && catalogueMedicine != null
+    ? catalogueMedicine.get("medicine_name") : medicineName);
 request.setAttribute("medicineFormPrice", price);
 request.setAttribute("medicineFormStock", stock);
+request.setAttribute("catalogueLinked", Boolean.valueOf(catalogueLinked));
+request.setAttribute("catalogueMedicine", catalogueMedicine);
+request.setAttribute("pharmacyCsrfToken", pharmacyCsrfToken);
 %>
 
 <!doctype html>
@@ -148,6 +222,7 @@ request.setAttribute("medicineFormStock", stock);
 
             <form id="editMedicineForm" method="post" action="edit_medicine.jsp" class="mt-8 space-y-5">
               <input type="hidden" name="id" value="<c:out value='${medicineFormId}' />" />
+              <input type="hidden" name="_csrf" value="<c:out value='${pharmacyCsrfToken}' />" />
 
               <c:if test="${not empty error}">
                 <p class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-500">
@@ -155,10 +230,29 @@ request.setAttribute("medicineFormStock", stock);
                 </p>
               </c:if>
 
-              <div>
-                <label for="name" class="mb-2 block text-sm font-semibold text-ink">Medicine Name</label>
-                <input id="name" name="name" type="text" value="<c:out value='${medicineFormName}' />" placeholder="Enter medicine name" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
-              </div>
+              <c:choose>
+                <c:when test="${catalogueLinked}">
+                  <div class="rounded-2xl border border-orange-100 bg-orange-50/50 p-4">
+                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Shared catalogue product · read only</p>
+                    <h2 class="mt-2 text-xl font-bold text-ink"><c:out value="${catalogueMedicine.medicine_name}" /></h2>
+                    <p class="mt-2 text-sm text-slate-600">
+                      <c:if test="${not empty catalogueMedicine.brand_name}">Brand: <c:out value="${catalogueMedicine.brand_name}" /> · </c:if>
+                      <c:if test="${not empty catalogueMedicine.generic_name}">Salt: <c:out value="${catalogueMedicine.generic_name}" /> · </c:if>
+                      <c:if test="${not empty catalogueMedicine.manufacturer}"><c:out value="${catalogueMedicine.manufacturer}" /> · </c:if>
+                      <c:if test="${not empty catalogueMedicine.strength}"><c:out value="${catalogueMedicine.strength}" /> </c:if>
+                      <c:if test="${not empty catalogueMedicine.dosage_form}"><c:out value="${catalogueMedicine.dosage_form}" /> · </c:if>
+                      <c:out value="${catalogueMedicine.package_description}" />
+                    </p>
+                    <p class="mt-2 text-sm text-slate-600"><c:out value="${catalogueMedicine.description}" /></p>
+                  </div>
+                </c:when>
+                <c:otherwise>
+                  <div>
+                    <label for="name" class="mb-2 block text-sm font-semibold text-ink">Medicine Name</label>
+                    <input id="name" name="name" type="text" value="<c:out value='${medicineFormName}' />" placeholder="Enter medicine name" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                  </div>
+                </c:otherwise>
+              </c:choose>
 
               <div class="grid gap-5 sm:grid-cols-2">
                 <div>
@@ -199,12 +293,12 @@ request.setAttribute("medicineFormStock", stock);
 
       function updateSubmitState() {
         submitButton.disabled =
-          nameInput.value.trim() === "" ||
+          (nameInput && nameInput.value.trim() === "") ||
           priceInput.value.trim() === "" ||
           stockInput.value.trim() === "";
       }
 
-      nameInput.addEventListener("input", updateSubmitState);
+      if (nameInput) nameInput.addEventListener("input", updateSubmitState);
       priceInput.addEventListener("input", updateSubmitState);
       stockInput.addEventListener("input", updateSubmitState);
       form.addEventListener("submit", updateSubmitState);
