@@ -1,37 +1,15 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
 <%
-  // If already admin, go straight in.
+  response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+  response.setHeader("Pragma", "no-cache");
+  response.setDateHeader("Expires", 0L);
   if ("ADMIN".equals(session.getAttribute("role"))) {
-    response.sendRedirect("admin_panel.jsp");
+    response.sendRedirect(request.getContextPath() + "/admin_panel.jsp");
     return;
   }
-
-  String adminId = request.getParameter("adminId");
-  String adminPassword = request.getParameter("adminPassword");
-  String error = null;
-  boolean isPost = "POST".equalsIgnoreCase(request.getMethod());
-
-  adminId = adminId == null ? "" : adminId.trim();
-  adminPassword = adminPassword == null ? "" : adminPassword.trim();
-
-  if (isPost) {
-    if (adminId.isEmpty() || adminPassword.isEmpty()) {
-      error = "Admin ID and password are required.";
-    } else if ("admin".equals(adminId) && "admin@123".equals(adminPassword)) {
-      session.setAttribute("userEmail", "admin");
-      session.setAttribute("userName", "Admin");
-      session.setAttribute("role", "ADMIN");
-      response.sendRedirect("admin_panel.jsp");
-      return;
-    } else {
-      error = "Invalid admin credentials.";
-    }
-  }
-
-  request.setAttribute("error", error);
-  request.setAttribute("adminIdValue", adminId);
 %>
+<c:url var="adminLoginUrl" value="/admin/login" />
 <!doctype html>
 <html lang="en">
 <head>
@@ -97,7 +75,7 @@
               <p class="mt-3 text-sm text-slate-600 sm:text-base">Enter admin credentials to continue</p>
             </div>
 
-            <form method="post" action="admin_login.jsp" class="mt-8 space-y-5">
+            <form method="post" action="${adminLoginUrl}" class="mt-8 space-y-5">
               <c:if test="${not empty error}">
                 <p class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-500">
                   <c:out value="${error}" />
@@ -106,12 +84,12 @@
 
               <div>
                 <label for="adminId" class="mb-2 block text-sm font-semibold text-ink">Admin ID</label>
-                <input id="adminId" name="adminId" type="text" value="<c:out value='${adminIdValue}' />" placeholder="admin" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                <input id="adminId" name="adminId" type="text" value="<c:out value='${adminIdValue}' />" placeholder="Enter admin ID" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
               </div>
 
               <div>
                 <label for="adminPassword" class="mb-2 block text-sm font-semibold text-ink">Password</label>
-                <input id="adminPassword" name="adminPassword" type="password" placeholder="admin@123" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
+                <input id="adminPassword" name="adminPassword" type="password" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
               </div>
 
               <button type="submit" class="w-full rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
