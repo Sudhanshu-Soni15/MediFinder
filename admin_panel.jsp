@@ -1,90 +1,126 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
 <%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions"%>
-<%@ page import="com.medifinder.dao.UserDAO,com.medifinder.dao.PharmacyDAO,com.medifinder.dao.MedicineDAO,java.util.*,java.net.URLEncoder,java.nio.charset.StandardCharsets"%>
+<%@ page import="com.medifinder.dao.UserDAO,com.medifinder.dao.PharmacyDAO,com.medifinder.dao.MedicineDAO,java.util.*,java.net.URLEncoder,java.nio.charset.StandardCharsets,java.security.MessageDigest,java.security.SecureRandom,javax.servlet.http.HttpSession,javax.servlet.http.HttpServletResponse"%>
 <%
-  if (!"ADMIN".equals(session.getAttribute("role"))) {
+  HttpSession adminSession = request.getSession(false);
+  if (adminSession == null || !"ADMIN".equals(adminSession.getAttribute("role"))) {
     response.sendRedirect("admin_login.jsp");
     return;
   }
 
-  String deleteUserId = request.getParameter("deleteUserId");
-  String deletePharmacyId = request.getParameter("deletePharmacyId");
-  String deleteMedicineId = request.getParameter("deleteMedicineId");
+  String[] deletionParameters = {"deleteUserId", "deletePharmacyId", "deleteMedicineId"};
+  String selectedDeleteParameter = null;
+  int deletionActionCount = 0;
+  Map<String, String[]> submittedParameters = request.getParameterMap();
+  for (String parameterName : deletionParameters) {
+    if (submittedParameters.containsKey(parameterName)) {
+      selectedDeleteParameter = parameterName;
+      deletionActionCount++;
+    }
+  }
+
+  String requestMethod = request.getMethod();
+  if (!"POST".equalsIgnoreCase(requestMethod) && deletionActionCount > 0) {
+    response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Deletion requires a POST request.");
+    return;
+  }
+
+  if ("POST".equalsIgnoreCase(requestMethod)) {
+    Object storedCsrfToken = adminSession.getAttribute("adminDashboardCsrfToken");
+    String submittedCsrfToken = request.getParameter("_csrf");
+    if (!(storedCsrfToken instanceof String) || submittedCsrfToken == null
+        || !MessageDigest.isEqual(((String) storedCsrfToken).getBytes(StandardCharsets.UTF_8),
+            submittedCsrfToken.getBytes(StandardCharsets.UTF_8))) {
+      response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid security token.");
+      return;
+    }
+
+    if (deletionActionCount != 1) {
+      response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Submit exactly one deletion action.");
+      return;
+    }
+
+    String submittedId = request.getParameter(selectedDeleteParameter);
+    int deletionId;
+    try {
+      deletionId = Integer.parseInt(submittedId == null ? "" : submittedId.trim());
+    } catch (NumberFormatException e) {
+      response.sendError(HttpServletResponse.SC_BAD_REQUEST, "A valid positive deletion ID is required.");
+      return;
+    }
+    if (deletionId <= 0) {
+      response.sendError(HttpServletResponse.SC_BAD_REQUEST, "A valid positive deletion ID is required.");
+      return;
+    }
+
+    UserDAO userDAO = new UserDAO();
+    PharmacyDAO pharmacyDAO = new PharmacyDAO();
+    MedicineDAO medicineDAO = new MedicineDAO();
+    String message;
+    String messageType;
+    try {
+      if ("deleteUserId".equals(selectedDeleteParameter)) {
+        boolean deleted = userDAO.deleteUser(deletionId);
+        message = deleted ? "User deleted successfully" : "Could not delete user";
+      } else if ("deletePharmacyId".equals(selectedDeleteParameter)) {
+        boolean deleted = pharmacyDAO.deletePharmacy(deletionId);
+        message = deleted ? "Pharmacy deleted successfully" : "Could not delete pharmacy";
+      } else {
+        boolean deleted = medicineDAO.deleteMedicine(deletionId);
+        message = deleted ? "Medicine deleted successfully" : "Could not delete medicine";
+      }
+      messageType = message.startsWith("Could not delete") ? "error" : "success";
+    } catch (Exception e) {
+      if ("deleteUserId".equals(selectedDeleteParameter)) {
+        message = "Failed to delete user";
+      } else if ("deletePharmacyId".equals(selectedDeleteParameter)) {
+        message = "Failed to delete pharmacy";
+      } else {
+        message = "Failed to delete medicine";
+      }
+      messageType = "error";
+    }
+
+    response.sendRedirect("admin_panel.jsp?message="
+        + URLEncoder.encode(message, StandardCharsets.UTF_8.name())
+        + "&messageType=" + URLEncoder.encode(messageType, StandardCharsets.UTF_8.name()));
+    return;
+  }
+
+  Object existingCsrfToken = adminSession.getAttribute("adminDashboardCsrfToken");
+  String dashboardCsrfToken;
+  if (existingCsrfToken instanceof String && !((String) existingCsrfToken).isEmpty()) {
+    dashboardCsrfToken = (String) existingCsrfToken;
+  } else {
+    byte[] randomTokenBytes = new byte[32];
+    new SecureRandom().nextBytes(randomTokenBytes);
+    dashboardCsrfToken = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(randomTokenBytes);
+    adminSession.setAttribute("adminDashboardCsrfToken", dashboardCsrfToken);
+  }
+  request.setAttribute("adminDashboardCsrfToken", dashboardCsrfToken);
+
   String flashMessage = request.getParameter("message");
   String flashMessageType = request.getParameter("messageType");
-
   UserDAO userDAO = new UserDAO();
   PharmacyDAO pharmacyDAO = new PharmacyDAO();
   MedicineDAO medicineDAO = new MedicineDAO();
 
-  if (deleteUserId != null && !deleteUserId.trim().isEmpty()) {
-    try {
-      boolean deleted = userDAO.deleteUser(Integer.parseInt(deleteUserId.trim()));
-      String message = deleted ? "User deleted successfully" : "Could not delete user";
-      String type = deleted ? "success" : "error";
-      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode(message, StandardCharsets.UTF_8.name())
-          + "&messageType=" + URLEncoder.encode(type, StandardCharsets.UTF_8.name()));
-      return;
-    } catch (Exception e) {
-      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode("Failed to delete user", StandardCharsets.UTF_8.name())
-          + "&messageType=" + URLEncoder.encode("error", StandardCharsets.UTF_8.name()));
-      return;
-    }
-  }
-
-  if (deletePharmacyId != null && !deletePharmacyId.trim().isEmpty()) {
-    try {
-      boolean deleted = pharmacyDAO.deletePharmacy(Integer.parseInt(deletePharmacyId.trim()));
-      String message = deleted ? "Pharmacy deleted successfully" : "Could not delete pharmacy";
-      String type = deleted ? "success" : "error";
-      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode(message, StandardCharsets.UTF_8.name())
-          + "&messageType=" + URLEncoder.encode(type, StandardCharsets.UTF_8.name()));
-      return;
-    } catch (Exception e) {
-      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode("Failed to delete pharmacy", StandardCharsets.UTF_8.name())
-          + "&messageType=" + URLEncoder.encode("error", StandardCharsets.UTF_8.name()));
-      return;
-    }
-  }
-
-  if (deleteMedicineId != null && !deleteMedicineId.trim().isEmpty()) {
-    try {
-      boolean deleted = medicineDAO.deleteMedicine(Integer.parseInt(deleteMedicineId.trim()));
-      String message = deleted ? "Medicine deleted successfully" : "Could not delete medicine";
-      String type = deleted ? "success" : "error";
-      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode(message, StandardCharsets.UTF_8.name())
-          + "&messageType=" + URLEncoder.encode(type, StandardCharsets.UTF_8.name()));
-      return;
-    } catch (Exception e) {
-      response.sendRedirect("admin_panel.jsp?message=" + URLEncoder.encode("Failed to delete medicine", StandardCharsets.UTF_8.name())
-          + "&messageType=" + URLEncoder.encode("error", StandardCharsets.UTF_8.name()));
-      return;
-    }
-  }
-
   List<Map<String, String>> users = userDAO.getAllUsers();
   List<Map<String, String>> pharmacies = pharmacyDAO.getAllPharmacies();
-
-  // pharmacy_email -> medicines[]
   Map<String, List<Map<String, String>>> pharmacyMedicines = new LinkedHashMap<String, List<Map<String, String>>>();
-  for (Map<String, String> p : pharmacies) {
-    String email = p.get("email");
-    if (email == null) email = "";
-    email = email.trim();
-    if (!email.isEmpty()) {
-      pharmacyMedicines.put(email, medicineDAO.getMedicinesByPharmacy(email));
-    } else {
-      pharmacyMedicines.put("", new ArrayList<Map<String, String>>());
-    }
+  for (Map<String, String> pharmacy : pharmacies) {
+    String email = pharmacy.get("email");
+    email = email == null ? "" : email.trim();
+    pharmacyMedicines.put(email, email.isEmpty()
+        ? new ArrayList<Map<String, String>>() : medicineDAO.getMedicinesByPharmacy(email));
   }
-
   request.setAttribute("users", users);
   request.setAttribute("pharmacies", pharmacies);
   request.setAttribute("pharmacyMedicines", pharmacyMedicines);
   request.setAttribute("flashMessage", flashMessage);
   request.setAttribute("flashMessageType", flashMessageType);
-%>
+%><c:url var="adminPanelActionUrl" value="/admin_panel.jsp" />
 <c:url var="medicineCatalogueUrl" value="/admin/catalogue" />
 <!doctype html>
 <html lang="en">
@@ -248,9 +284,6 @@
                       </thead>
                       <tbody class="divide-y divide-slate-200">
                         <c:forEach var="u" items="${users}">
-                          <c:url var="deleteUserUrl" value="/admin_panel.jsp">
-                            <c:param name="deleteUserId" value="${u.user_id}" />
-                          </c:url>
                           <tr class="hover:bg-orange-50/50">
                             <td class="px-4 py-3 mono text-slate-700"><c:out value="${u.user_id}" /></td>
                             <td class="px-4 py-3 font-semibold text-ink"><c:out value="${u.name}" /></td>
@@ -260,7 +293,7 @@
                             <td class="px-4 py-3 mono text-slate-700"><c:out value="${u.latitude}" /></td>
                             <td class="px-4 py-3 mono text-slate-700"><c:out value="${u.longitude}" /></td>
                             <td class="px-4 py-3">
-                              <a href="${deleteUserUrl}" data-delete-type="User" data-delete-name="<c:out value='${u.name}' />" data-delete-url="<c:out value='${deleteUserUrl}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
+                              <button type="button" data-delete-type="User" data-delete-param="deleteUserId" data-delete-id="<c:out value='${u.user_id}' />" data-delete-name="<c:out value='${u.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                   <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                                   <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -268,7 +301,7 @@
                                   <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                                 </svg>
                                 Delete
-                              </a>
+                              </button>
                             </td>
                           </tr>
                         </c:forEach>
@@ -290,9 +323,6 @@
 
                 <div class="mt-5 space-y-4">
                   <c:forEach var="p" items="${pharmacies}">
-                    <c:url var="deletePharmacyUrl" value="/admin_panel.jsp">
-                      <c:param name="deletePharmacyId" value="${p.pharmacy_id}" />
-                    </c:url>
                     <div class="rounded-3xl border border-slate-200 bg-white/80 p-5">
                       <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <div>
@@ -305,7 +335,7 @@
                             <span class="rounded-full bg-slate-100 px-3 py-1 mono">Lng: <c:out value="${p.longitude}" /></span>
                           </div>
                         </div>
-                        <a href="${deletePharmacyUrl}" data-delete-type="Pharmacy" data-delete-name="<c:out value='${p.name}' />" data-delete-url="<c:out value='${deletePharmacyUrl}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
+                        <button type="button" data-delete-type="Pharmacy" data-delete-param="deletePharmacyId" data-delete-id="<c:out value='${p.pharmacy_id}' />" data-delete-name="<c:out value='${p.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
                           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                             <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -313,7 +343,7 @@
                             <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                           </svg>
                           Delete Pharmacy
-                        </a>
+                        </button>
                       </div>
 
                       <c:set var="pEmail" value="${p.email}" />
@@ -333,23 +363,20 @@
                             </thead>
                             <tbody class="divide-y divide-slate-200">
                               <c:forEach var="m" items="${meds}">
-                                <c:url var="deleteMedicineUrl" value="/admin_panel.jsp">
-                                  <c:param name="deleteMedicineId" value="${m.id}" />
-                                </c:url>
                                 <tr class="hover:bg-orange-50/50">
                                   <td class="px-4 py-3 font-semibold text-ink"><c:out value="${m.name}" /></td>
                                   <td class="px-4 py-3 mono text-slate-700"><c:out value="${m.price}" /></td>
                                   <td class="px-4 py-3 mono text-slate-700"><c:out value="${m.stock}" /></td>
                                   <td class="px-4 py-3 mono text-slate-700"><c:out value="${m.rating}" /></td>
                                   <td class="px-4 py-3">
-                                    <a href="${deleteMedicineUrl}" data-delete-type="Medicine" data-delete-name="<c:out value='${m.name}' />" data-delete-url="<c:out value='${deleteMedicineUrl}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center rounded-xl border border-red-200 bg-red-50 p-2 text-red-600 transition hover:border-red-300 hover:bg-red-100" title="Delete medicine" aria-label="Delete medicine">
+                                    <button type="button" data-delete-type="Medicine" data-delete-param="deleteMedicineId" data-delete-id="<c:out value='${m.id}' />" data-delete-name="<c:out value='${m.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center rounded-xl border border-red-200 bg-red-50 p-2 text-red-600 transition hover:border-red-300 hover:bg-red-100" title="Delete medicine" aria-label="Delete medicine">
                                       <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                         <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                                         <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                                         <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                                         <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                                       </svg>
-                                    </a>
+                                    </button>
                                   </td>
                                 </tr>
                               </c:forEach>
@@ -415,9 +442,13 @@
         <button id="deleteModalCancel" type="button" class="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white/85 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-white">
           Cancel
         </button>
-        <a id="deleteModalConfirm" href="#" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
+        <form id="deleteConfirmForm" method="post" action="${fn:escapeXml(adminPanelActionUrl)}" class="inline-flex">
+          <input type="hidden" id="deleteConfirmId" value="" />
+          <input type="hidden" name="_csrf" value="<c:out value='${adminDashboardCsrfToken}' />" />
+          <button id="deleteModalConfirm" type="submit" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
           Delete
-        </a>
+        </button>
+        </form>
       </div>
     </div>
   </div>
@@ -432,6 +463,8 @@
       const nameNode = document.getElementById("deleteModalName");
       const cancelButton = document.getElementById("deleteModalCancel");
       const confirmButton = document.getElementById("deleteModalConfirm");
+      const confirmForm = document.getElementById("deleteConfirmForm");
+      const confirmIdInput = document.getElementById("deleteConfirmId");
       const focusableSelector = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
       let previousActiveElement = null;
 
@@ -488,7 +521,7 @@
       }
 
       // Reusable modal opener for all admin delete actions.
-      window.openDeleteModal = function (type, name, deleteUrl) {
+      window.openDeleteModal = function (type, name, deleteParameter, deleteId) {
         const safeType = type || "Item";
         const safeName = name && name.trim() ? name.trim() : safeType;
 
@@ -496,7 +529,11 @@
         title.textContent = "Delete " + safeType;
         description.textContent = "Are you sure you want to delete this " + safeType.toLowerCase() + "?";
         nameNode.textContent = safeName;
-        confirmButton.setAttribute("href", deleteUrl);
+        if (["deleteUserId", "deletePharmacyId", "deleteMedicineId"].indexOf(deleteParameter) === -1) return;
+        confirmIdInput.name = deleteParameter;
+        confirmIdInput.value = deleteId;
+        confirmButton.disabled = false;
+        confirmButton.textContent = "Delete";
 
         modal.classList.remove("modal-hidden");
         modal.classList.add("modal-visible");
@@ -516,10 +553,20 @@
         openDeleteModal(
           trigger.getAttribute("data-delete-type"),
           trigger.getAttribute("data-delete-name"),
-          trigger.getAttribute("data-delete-url")
+          trigger.getAttribute("data-delete-param"),
+          trigger.getAttribute("data-delete-id")
         );
       };
 
+      confirmForm.addEventListener("submit", function (event) {
+        if (confirmForm.dataset.submitting === "true") {
+          event.preventDefault();
+          return;
+        }
+        confirmForm.dataset.submitting = "true";
+        confirmButton.disabled = true;
+        confirmButton.textContent = "Deleting...";
+      });
       overlay.addEventListener("click", closeDeleteModal);
       cancelButton.addEventListener("click", closeDeleteModal);
     })();
