@@ -239,25 +239,6 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
       <jsp:param name="active" value="dashboard" />
     </jsp:include>
 
-    <main class="flex-1">
-      <section class="relative overflow-hidden px-4 py-12 sm:px-6 sm:py-16 lg:py-20" style="background: var(--bg-gradient)">
-        <div class="pointer-events-none absolute right-20 top-16 h-72 w-72 rounded-full bg-teal/20 blur-3xl"></div>
-        <div class="pointer-events-none absolute -bottom-8 left-0 h-72 w-72 rounded-full bg-coral/20 blur-3xl"></div>
-
-        <div class="relative z-10 mx-auto max-w-6xl">
-          <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div class="max-w-3xl">
-              <p class="text-xs font-semibold uppercase tracking-[0.25em] text-teal">Pharmacy portal</p>
-              <h1 class="mt-4 text-4xl font-bold text-ink sm:text-5xl">Welcome, <c:out value="${sessionScope.userName}" /></h1>
-              <p class="mt-4 text-base text-slate-600 sm:text-lg">
-                Manage your pharmacy listings and keep medicines visible to MediFinder users.
-              </p>
-            </div>
-            <button id="openMedicineCatalogue" type="button" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
-              Add Medicine
-            </button>
-          </div>
-
           <div id="medicineCatalogueModal" class="fixed inset-0 z-[100] hidden items-center justify-center overflow-y-auto overscroll-contain bg-ink/60 p-4" role="dialog" aria-modal="true" aria-labelledby="medicineCatalogueTitle">
             <div class="glass flex w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white p-5 shadow-2xl sm:p-8" style="max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);">
               <div class="flex shrink-0 items-start justify-between gap-4">
@@ -332,6 +313,25 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
               </c:choose>
               </div>
             </div>
+          </div>
+
+    <main class="flex-1">
+      <section class="relative overflow-hidden px-4 py-12 sm:px-6 sm:py-16 lg:py-20" style="background: var(--bg-gradient)">
+        <div class="pointer-events-none absolute right-20 top-16 h-72 w-72 rounded-full bg-teal/20 blur-3xl"></div>
+        <div class="pointer-events-none absolute -bottom-8 left-0 h-72 w-72 rounded-full bg-coral/20 blur-3xl"></div>
+
+        <div class="relative z-10 mx-auto max-w-6xl">
+          <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div class="max-w-3xl">
+              <p class="text-xs font-semibold uppercase tracking-[0.25em] text-teal">Pharmacy portal</p>
+              <h1 class="mt-4 text-4xl font-bold text-ink sm:text-5xl">Welcome, <c:out value="${sessionScope.userName}" /></h1>
+              <p class="mt-4 text-base text-slate-600 sm:text-lg">
+                Manage your pharmacy listings and keep medicines visible to MediFinder users.
+              </p>
+            </div>
+            <button id="openMedicineCatalogue" type="button" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
+              Add Medicine
+            </button>
           </div>
 
           <section class="glass mt-10 rounded-3xl p-6 shadow-soft sm:p-8">
