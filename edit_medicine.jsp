@@ -22,6 +22,25 @@ private boolean validPharmacyCsrfToken(javax.servlet.http.HttpSession session, S
           ((String) expected).getBytes(java.nio.charset.StandardCharsets.UTF_8),
           submitted.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 }
+private boolean isSafeCatalogueImagePath(String imagePath) {
+  if (imagePath == null || imagePath.isEmpty() || imagePath.length() > 500
+      || !imagePath.startsWith("images/medicines/") || imagePath.indexOf('\\') >= 0
+      || imagePath.indexOf(':') >= 0 || imagePath.indexOf('?') >= 0
+      || imagePath.indexOf('#') >= 0 || imagePath.indexOf('%') >= 0) return false;
+  String[] segments = imagePath.split("/", -1);
+  if (segments.length < 3 || !"images".equals(segments[0]) || !"medicines".equals(segments[1])) return false;
+  for (int i = 2; i < segments.length; i++) {
+    String segment = segments[i];
+    if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)
+        || segment.contains("..") || !segment.matches("[A-Za-z0-9._-]+")) return false;
+  }
+  String fileName = segments[segments.length - 1];
+  int extensionStart = fileName.lastIndexOf('.');
+  if (extensionStart <= 0) return false;
+  String extension = fileName.substring(extensionStart + 1).toLowerCase(java.util.Locale.ROOT);
+  return "jpg".equals(extension) || "jpeg".equals(extension)
+      || "png".equals(extension) || "webp".equals(extension);
+}
 %>
 <%
 if (session.getAttribute("userEmail") == null || !"PHARMACY".equals(session.getAttribute("role"))) {
@@ -144,6 +163,10 @@ request.setAttribute("medicineFormPrice", price);
 request.setAttribute("medicineFormStock", stock);
 request.setAttribute("catalogueLinked", Boolean.valueOf(catalogueLinked));
 request.setAttribute("catalogueMedicine", catalogueMedicine);
+String catalogueImagePath = catalogueMedicine == null ? null : (String) catalogueMedicine.get("image_path");
+boolean safeCatalogueImage = catalogueLinked && isSafeCatalogueImagePath(catalogueImagePath);
+request.setAttribute("catalogueImageUrl", safeCatalogueImage
+    ? request.getContextPath() + "/" + catalogueImagePath : null);
 request.setAttribute("pharmacyCsrfToken", pharmacyCsrfToken);
 %>
 
@@ -233,17 +256,31 @@ request.setAttribute("pharmacyCsrfToken", pharmacyCsrfToken);
               <c:choose>
                 <c:when test="${catalogueLinked}">
                   <div class="rounded-2xl border border-orange-100 bg-orange-50/50 p-4">
-                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Shared catalogue product · read only</p>
-                    <h2 class="mt-2 text-xl font-bold text-ink"><c:out value="${catalogueMedicine.medicine_name}" /></h2>
-                    <p class="mt-2 text-sm text-slate-600">
-                      <c:if test="${not empty catalogueMedicine.brand_name}">Brand: <c:out value="${catalogueMedicine.brand_name}" /> · </c:if>
-                      <c:if test="${not empty catalogueMedicine.generic_name}">Salt: <c:out value="${catalogueMedicine.generic_name}" /> · </c:if>
-                      <c:if test="${not empty catalogueMedicine.manufacturer}"><c:out value="${catalogueMedicine.manufacturer}" /> · </c:if>
-                      <c:if test="${not empty catalogueMedicine.strength}"><c:out value="${catalogueMedicine.strength}" /> </c:if>
-                      <c:if test="${not empty catalogueMedicine.dosage_form}"><c:out value="${catalogueMedicine.dosage_form}" /> · </c:if>
-                      <c:out value="${catalogueMedicine.package_description}" />
-                    </p>
-                    <p class="mt-2 text-sm text-slate-600"><c:out value="${catalogueMedicine.description}" /></p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.15em] text-slate-500">Shared Catalogue Product &#8212; Read Only</p>
+                    <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start">
+                      <div class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white text-center text-xs text-slate-400">
+                        <c:choose>
+                          <c:when test="${not empty catalogueImageUrl}">
+                            <img src="<c:out value='${catalogueImageUrl}' />" alt="<c:out value='${catalogueMedicine.medicine_name}' /> product image" class="h-24 w-24 object-contain" loading="lazy" onerror="this.hidden=true; this.nextElementSibling.hidden=false;" />
+                            <span hidden class="px-2">Image unavailable</span>
+                          </c:when>
+                          <c:otherwise>
+                            <span class="px-2">Image unavailable</span>
+                          </c:otherwise>
+                        </c:choose>
+                      </div>
+                      <div class="min-w-0">
+                        <h2 class="text-xl font-bold text-ink"><c:out value="${catalogueMedicine.medicine_name}" /></h2>
+                        <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600">
+                          <c:if test="${not empty catalogueMedicine.brand_name}"><span><strong>Brand:</strong> <c:out value="${catalogueMedicine.brand_name}" /></span></c:if>
+                          <c:if test="${not empty catalogueMedicine.generic_name}"><span><strong>Active ingredient / Salt:</strong> <c:out value="${catalogueMedicine.generic_name}" /></span></c:if>
+                          <c:if test="${not empty catalogueMedicine.manufacturer}"><span><strong>Manufacturer:</strong> <c:out value="${catalogueMedicine.manufacturer}" /></span></c:if>
+                          <c:if test="${not empty catalogueMedicine.strength}"><span><strong>Strength:</strong> <c:out value="${catalogueMedicine.strength}" /></span></c:if>
+                          <c:if test="${not empty catalogueMedicine.dosage_form}"><span><strong>Dosage form:</strong> <c:out value="${catalogueMedicine.dosage_form}" /></span></c:if>
+                          <c:if test="${not empty catalogueMedicine.package_description}"><span><strong>Package:</strong> <c:out value="${catalogueMedicine.package_description}" /></span></c:if>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </c:when>
                 <c:otherwise>

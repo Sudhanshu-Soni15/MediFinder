@@ -661,6 +661,13 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
           submitButton.disabled = !catalogIdInput.value;
         });
       });
+
+      const currentUrl = new URL(window.location.href);
+      if (currentUrl.searchParams.get("openAddMedicine") === "1") {
+        openButton.click();
+        currentUrl.searchParams.delete("openAddMedicine");
+        window.history.replaceState(window.history.state, "", currentUrl.pathname + currentUrl.search + currentUrl.hash);
+      }
     })();
   </script>
 </body>

@@ -39,7 +39,9 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
 <c:url var="signupPageUrl" value="/signup.jsp" />
 <c:url var="logoutPageUrl" value="/logout.jsp" />
 <c:url var="pharmacyDashboardPageUrl" value="/pharmacy_dashboard.jsp" />
-<c:url var="addMedicinePageUrl" value="/add_medicine.jsp" />
+<c:url var="addMedicinePageUrl" value="/pharmacy_dashboard.jsp">
+  <c:param name="openAddMedicine" value="1" />
+</c:url>
 <c:url var="pharmacySignupPageUrl" value="/pharmacy_signup.jsp" />
 <c:url var="adminLoginPageUrl" value="/admin_login.jsp" />
 <c:url var="adminPanelPageUrl" value="/admin_panel.jsp" />
