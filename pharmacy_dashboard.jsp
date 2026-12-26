@@ -258,9 +258,9 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
             </button>
           </div>
 
-          <div id="medicineCatalogueModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/60 p-4" role="dialog" aria-modal="true" aria-labelledby="medicineCatalogueTitle">
-            <div class="glass max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl sm:p-8">
-              <div class="flex items-start justify-between gap-4">
+          <div id="medicineCatalogueModal" class="fixed inset-0 z-[100] hidden items-center justify-center overflow-y-auto overscroll-contain bg-ink/60 p-4" role="dialog" aria-modal="true" aria-labelledby="medicineCatalogueTitle">
+            <div class="glass flex w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-white p-5 shadow-2xl sm:p-8" style="max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px);">
+              <div class="flex shrink-0 items-start justify-between gap-4">
                 <div>
                   <p class="text-xs font-semibold uppercase tracking-[0.2em] text-teal">Shared Admin catalogue</p>
                   <h2 id="medicineCatalogueTitle" class="mt-2 text-2xl font-bold text-ink">Select a medicine</h2>
@@ -269,6 +269,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                 <button id="closeMedicineCatalogue" type="button" class="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600" aria-label="Close medicine catalogue">Close</button>
               </div>
 
+              <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
               <c:choose>
                 <c:when test="${empty catalogueMedicines}">
                   <div class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-slate-600">
@@ -280,7 +281,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                   <input id="catalogueSearch" type="search" placeholder="Search product, brand, ingredient or manufacturer..." class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" />
                   <p id="catalogueNoMatches" class="mt-4 hidden rounded-2xl bg-slate-50 p-4 text-sm text-slate-500">No active medicines match your search.</p>
 
-                  <div id="catalogueChoices" class="mt-4 grid max-h-64 gap-3 overflow-y-auto sm:grid-cols-2">
+                  <div id="catalogueChoices" class="mt-4 grid gap-3 sm:grid-cols-2">
                     <c:forEach var="catalogueMedicine" items="${catalogueMedicines}">
                       <c:set var="catalogueSearchText" value="${catalogueMedicine.medicine_name} ${catalogueMedicine.generic_name} ${catalogueMedicine.brand_name} ${catalogueMedicine.manufacturer} ${catalogueMedicine.strength} ${catalogueMedicine.dosage_form} ${catalogueMedicine.package_description}" />
                       <article class="catalogue-choice rounded-2xl border border-slate-200 bg-white p-4" data-search="<c:out value='${catalogueSearchText}' />">
@@ -329,6 +330,7 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
                   </form>
                 </c:otherwise>
               </c:choose>
+              </div>
             </div>
           </div>
 
@@ -616,10 +618,14 @@ request.setAttribute("dashboardMessageType", dashboardMessageType);
       function closeModal() {
         modal.classList.add("hidden");
         modal.classList.remove("flex");
+        document.documentElement.classList.remove("overflow-hidden");
+        document.body.classList.remove("overflow-hidden");
         openButton.focus();
       }
 
       openButton.addEventListener("click", function () {
+        document.documentElement.classList.add("overflow-hidden");
+        document.body.classList.add("overflow-hidden");
         modal.classList.remove("hidden");
         modal.classList.add("flex");
         if (searchInput) searchInput.focus();
