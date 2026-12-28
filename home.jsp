@@ -161,6 +161,9 @@
           <c:when test="${sessionScope.role eq 'PHARMACY'}">
             <jsp:include page="/includes/pharmacy-home.jsp" />
           </c:when>
+          <c:when test="${sessionScope.role eq 'USER'}">
+            <jsp:include page="/includes/customer-home.jsp" />
+          </c:when>
           <c:otherwise>
         <section class="relative overflow-hidden px-4 py-12 sm:px-6 sm:py-16 lg:py-24" style="background: var(--bg-gradient)">
           <div class="absolute right-20 top-20 h-72 w-72 rounded-full bg-teal/30 blur-3xl"></div>
@@ -214,88 +217,7 @@
   <jsp:include page="/includes/footer.jsp" />
 
   <script src="js/main.js"></script>
-<c:if test="${sessionScope.role eq 'USER'}">
-  <!-- Floating location button -->
-  <div id="locationWidget" style="position:fixed;bottom:24px;right:24px;z-index:9999;">
-    <button onclick="document.getElementById('locationModal').style.display='flex'"
-      style="background:linear-gradient(to right,#f97316,#fb7185);color:white;border:none;border-radius:9999px;padding:12px 20px;font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 4px 20px rgba(0,0,0,0.2);display:flex;align-items:center;gap:8px;">
-      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-      <span id="locationBtnLabel">Set My Location</span>
-    </button>
-  </div>
 
-  <!-- Location Modal -->
-  <div id="locationModal" style="display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,0.4);align-items:center;justify-content:center;">
-    <div style="background:white;border-radius:24px;padding:32px;max-width:420px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,0.3);">
-      <h2 style="font-size:20px;font-weight:700;color:#2b1f1b;margin:0 0 8px;">Set Your Location</h2>
-      <p style="font-size:14px;color:#64748b;margin:0 0 20px;">We use your location to show distance to nearby pharmacies.</p>
-      <div id="locationStatus" style="font-size:13px;color:#64748b;margin-bottom:16px;">Click the button below to detect your GPS location.</div>
-      <button onclick="detectLocation()"
-        style="width:100%;background:linear-gradient(to right,#f97316,#fb7185);color:white;border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:12px;">
-        Detect My Location
-      </button>
-      <button onclick="document.getElementById('locationModal').style.display='none'"
-        style="width:100%;background:#f1f5f9;color:#2b1f1b;border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:600;cursor:pointer;">
-        Cancel
-      </button>
-    </div>
-  </div>
-
-  <script>
-    // Show label if location already saved
-    (function() {
-      var saved = sessionStorage.getItem('mf_location_set');
-      if (saved) {
-        var el = document.getElementById('locationBtnLabel');
-        if (el) el.textContent = 'Location Set ✓';
-      }
-    })();
-
-    function detectLocation() {
-      var statusEl = document.getElementById('locationStatus');
-      if (!navigator.geolocation) {
-        statusEl.style.color = '#ef4444';
-        statusEl.textContent = 'Geolocation is not supported by your browser.';
-        return;
-      }
-      statusEl.style.color = '#64748b';
-      statusEl.textContent = 'Detecting your location...';
-      navigator.geolocation.getCurrentPosition(
-        function(pos) {
-          var lat = pos.coords.latitude;
-          var lng = pos.coords.longitude;
-          statusEl.textContent = 'Got location (' + lat.toFixed(4) + ', ' + lng.toFixed(4) + '). Saving...';
-          fetch('set-location', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'lat=' + lat + '&lng=' + lng
-          }).then(function(r) {
-            if (r.ok) {
-              statusEl.style.color = '#16a34a';
-              statusEl.textContent = 'Location saved! Distance values will now reflect your position.';
-              sessionStorage.setItem('mf_location_set', '1');
-              var btn = document.getElementById('locationBtnLabel');
-              if (btn) btn.textContent = 'Location Set ✓';
-              setTimeout(function() {
-                document.getElementById('locationModal').style.display = 'none';
-              }, 1500);
-            } else {
-              statusEl.style.color = '#ef4444';
-              statusEl.textContent = 'Failed to save location. Please try again.';
-            }
-          }).catch(function() {
-            statusEl.style.color = '#ef4444';
-            statusEl.textContent = 'Network error. Please try again.';
-          });
-        },
-        function(err) {
-          statusEl.style.color = '#ef4444';
-          statusEl.textContent = 'Location access denied. Please allow location in browser settings.';
-        }
-      );
-    }
-  </script>
-</c:if>
 </body>
 
 </html>
