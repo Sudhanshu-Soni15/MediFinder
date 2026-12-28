@@ -131,9 +131,18 @@ if (availability) {
     }
 
     public Map<String, Object> getMedicineById(int id, Double userLat, Double userLng) {
-        String sql = "SELECT medicine_id, medicine_name, description, manufacturer, category, "
-                + "pharmacy_name, tablets_per_strip, strip_info "
-                + "FROM public.medicines WHERE medicine_id = ?";
+        String sql = "SELECT m.medicine_id, m.catalog_id, m.medicine_name AS listing_name, "
+                + "m.description AS listing_description, m.manufacturer AS listing_manufacturer, "
+                + "m.category AS listing_category, m.pharmacy_name, m.tablets_per_strip, m.strip_info, "
+                + "c.medicine_name AS catalog_name, c.generic_name, c.brand_name, "
+                + "c.manufacturer AS catalog_manufacturer, c.category AS catalog_category, "
+                + "c.composition, c.strength, c.dosage_form, c.package_description, "
+                + "c.units_per_pack AS catalog_units_per_pack, c.unit_label, c.image_path, "
+                + "c.description AS catalog_description, c.key_benefits, c.directions_for_use, "
+                + "c.safety_information, c.prescription_required "
+                + "FROM public.medicines m "
+                + "LEFT JOIN public.medicine_catalog c ON m.catalog_id = c.catalog_id "
+                + "WHERE m.medicine_id = ?";
 
         try (Connection connection = DBConnection.getConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -145,43 +154,80 @@ if (availability) {
                     return null;
                 }
 
-                String medicineName = blankToNull(value(resultSet, "medicine_name"));
-                Summary summary = getSummaryByMedicineName(connection, medicineName, userLat, userLng);
-                int tabletsPerStrip = parseInt(
-                        firstNonBlank(
-                                value(resultSet, "tablets_per_strip"),
-                                summary.tabletsPerStrip == null ? null : String.valueOf(summary.tabletsPerStrip)),
-                        10);
+                int catalogIdValue = resultSet.getInt("catalog_id");
+                Integer catalogId = resultSet.wasNull() ? null : Integer.valueOf(catalogIdValue);
+                String listingName = blankToNull(value(resultSet, "listing_name"));
+                String medicineName = firstNonBlank(value(resultSet, "catalog_name"), listingName);
+                Summary summary = getSummaryForProduct(connection, catalogId, medicineName, userLat, userLng);
+
+                int catalogUnits = resultSet.getInt("catalog_units_per_pack");
+                boolean hasCatalogUnits = !resultSet.wasNull() && catalogUnits > 0;
+                int unitsPerPack = hasCatalogUnits ? catalogUnits : parseInt(value(resultSet, "tablets_per_strip"), 0);
+                if (unitsPerPack <= 0 && summary.tabletsPerStrip != null) {
+                    unitsPerPack = summary.tabletsPerStrip.intValue();
+                }
+                if (unitsPerPack <= 0) {
+                    unitsPerPack = 10;
+                }
+
+                String unitLabel = firstNonBlank(
+                        value(resultSet, "unit_label"),
+                        catalogId == null || !hasCatalogUnits ? "tablets" : "units");
+                String packageDescription = firstNonBlank(
+                        value(resultSet, "package_description"),
+                        value(resultSet, "strip_info"),
+                        summary.stripInfo,
+                        catalogId == null
+                                ? defaultStripInfo(unitsPerPack)
+                                : defaultPackageDescription(unitsPerPack, unitLabel));
+                String strength = firstNonBlank(value(resultSet, "strength"), deriveDosage(listingName));
+                Boolean prescriptionRequired = null;
+                boolean prescriptionValue = resultSet.getBoolean("prescription_required");
+                if (!resultSet.wasNull()) {
+                    prescriptionRequired = Boolean.valueOf(prescriptionValue);
+                }
+
+                String description = firstNonBlank(
+                        value(resultSet, "catalog_description"), value(resultSet, "listing_description"));
+                String manufacturer = firstNonBlank(
+                        value(resultSet, "catalog_manufacturer"), value(resultSet, "listing_manufacturer"));
+                String category = firstNonBlank(
+                        value(resultSet, "catalog_category"), value(resultSet, "listing_category"));
+                String directionsForUse = blankToNull(value(resultSet, "directions_for_use"));
 
                 Map<String, Object> medicine = new LinkedHashMap<String, Object>();
                 medicine.put("id", String.valueOf(resultSet.getInt("medicine_id")));
+                medicine.put("catalogId", catalogId);
                 medicine.put("name", firstNonBlank(medicineName, "Medicine"));
-                medicine.put(
-                        "description",
-                        firstNonBlank(
-                                value(resultSet, "description"),
-                                firstNonBlank(medicineName, "This medicine")
-                                        + " is available through the MediFinder pharmacy network."));
-                medicine.put(
-                        "manufacturer",
-                        firstNonBlank(
-                                value(resultSet, "manufacturer"),
-                                summary.manufacturer,
-                                value(resultSet, "pharmacy_name"),
-                                "Partner Pharmacy"));
-                medicine.put("category", firstNonBlank(value(resultSet, "category"), "General Medicine"));
-                medicine.put("dosage", deriveDosage(medicineName));
-                medicine.put("stripInfo", firstNonBlank(
-                        value(resultSet, "strip_info"),
-                        summary.stripInfo,
-                        defaultStripInfo(tabletsPerStrip)));
-                medicine.put("tabletsPerStrip", String.valueOf(tabletsPerStrip));
-                medicine.put("prescription", "Check with pharmacy");
-                medicine.put("sideEffects", "Refer to the product packaging for side effects.");
-                medicine.put("usage", "Use exactly as directed on the label or by your doctor.");
-                medicine.put("availableCount", formatCount(summary.totalPharmacies));
-                medicine.put("lowestPrice", summary.lowestPrice == null ? "0" : formatDecimal(summary.lowestPrice));
-                medicine.put("highestPrice", summary.highestPrice == null ? "0" : formatDecimal(summary.highestPrice));
+                medicine.put("genericName", blankToNull(value(resultSet, "generic_name")));
+                medicine.put("brandName", blankToNull(value(resultSet, "brand_name")));
+                medicine.put("manufacturer", firstNonBlank(manufacturer, summary.manufacturer));
+                medicine.put("category", category);
+                medicine.put("composition", blankToNull(value(resultSet, "composition")));
+                medicine.put("strength", strength);
+                medicine.put("dosageForm", blankToNull(value(resultSet, "dosage_form")));
+                medicine.put("packageDescription", packageDescription);
+                medicine.put("unitsPerPack", Integer.valueOf(unitsPerPack));
+                medicine.put("unitLabel", unitLabel);
+                medicine.put("imagePath", blankToNull(value(resultSet, "image_path")));
+                medicine.put("description", description);
+                medicine.put("keyBenefits", blankToNull(value(resultSet, "key_benefits")));
+                medicine.put("directionsForUse", directionsForUse);
+                medicine.put("safetyInformation", blankToNull(value(resultSet, "safety_information")));
+                medicine.put("prescriptionRequired", prescriptionRequired);
+
+                // Retain the legacy keys used by the cart and older detail-page callers.
+                medicine.put("dosage", strength);
+                medicine.put("stripInfo", packageDescription);
+                medicine.put("tabletsPerStrip", String.valueOf(unitsPerPack));
+                medicine.put("prescription", prescriptionStatus(prescriptionRequired));
+                medicine.put("sideEffects", "");
+                medicine.put("usage", directionsForUse == null ? "" : directionsForUse);
+                medicine.put("totalListings", Integer.valueOf(summary.totalListings));
+                medicine.put("inStockListings", Integer.valueOf(summary.inStockListings));
+                medicine.put("availableCount", formatCount(summary.totalListings));
+                medicine.put("lowestPrice", formatDecimal(summary.lowestPrice));
+                medicine.put("highestPrice", formatDecimal(summary.highestPrice));
                 medicine.put("avgDistance", formatDistance(summary.avgDistance));
                 return medicine;
             }
@@ -197,84 +243,100 @@ if (availability) {
 
     public List<Map<String, Object>> getPharmaciesByMedicineId(int id, Double userLat, Double userLng) {
         List<Map<String, Object>> pharmacies = new ArrayList<Map<String, Object>>();
-        String medicineName = findMedicineNameById(id);
-        if (medicineName == null) {
-            return pharmacies;
-        }
-
-        String distanceExpr = distanceExpression(userLat, userLng, "p.latitude", "p.longitude");
-        String sql = "SELECT m.pharmacy_name, m.pharmacy_email, m.price, "
-                + distanceExpr + " AS distance, m.rating, m.stock "
-                + "FROM public.medicines m "
-                + "LEFT JOIN public.pharmacies p ON m.pharmacy_email = p.email "
-                + "WHERE medicine_name = ? "
-                + "AND (NULLIF(TRIM(COALESCE(m.pharmacy_name, '')), '') IS NOT NULL "
-                + "OR NULLIF(TRIM(COALESCE(m.pharmacy_email, '')), '') IS NOT NULL) "
-                + "ORDER BY distance ASC NULLS LAST, COALESCE(m.price, 999999), m.pharmacy_name";
-
-        try (Connection connection = DBConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-
-            statement.setString(1, medicineName);
-
-            BigDecimal bestPrice = null;
-            List<RowSnapshot> rows = new ArrayList<RowSnapshot>();
-
-            try (ResultSet resultSet = statement.executeQuery()) {
-                while (resultSet.next()) {
-                    String pharmacyName = blankToNull(value(resultSet, "pharmacy_name"));
-                    String pharmacyEmail = blankToNull(value(resultSet, "pharmacy_email"));
-                    BigDecimal price = decimal(resultSet, "price");
-
-                    if (price != null && (bestPrice == null || price.compareTo(bestPrice) < 0)) {
-                        bestPrice = price;
+        try (Connection connection = DBConnection.getConnection()) {
+            Integer catalogId = null;
+            String medicineName;
+            String identitySql = "SELECT catalog_id, medicine_name FROM public.medicines WHERE medicine_id = ?";
+            try (PreparedStatement identityStatement = connection.prepareStatement(identitySql)) {
+                identityStatement.setInt(1, id);
+                try (ResultSet resultSet = identityStatement.executeQuery()) {
+                    if (!resultSet.next()) {
+                        return pharmacies;
                     }
-
-                    rows.add(new RowSnapshot(
-                            firstNonBlank(pharmacyName, pharmacyEmail, "Partner Pharmacy"),
-                            firstNonBlank(pharmacyEmail, ""),
-                            price,
-                            decimal(resultSet, "distance"),
-                            decimal(resultSet, "rating"),
-                            resultSet.getInt("stock")));
+                    int catalogIdValue = resultSet.getInt("catalog_id");
+                    if (!resultSet.wasNull()) {
+                        catalogId = Integer.valueOf(catalogIdValue);
+                    }
+                    medicineName = blankToNull(value(resultSet, "medicine_name"));
                 }
             }
 
-            for (RowSnapshot row : rows) {
-                Map<String, Object> pharmacy = new LinkedHashMap<String, Object>();
-                pharmacy.put("name", row.name);
-                pharmacy.put("email", row.email);
-                pharmacy.put("price", row.price == null ? "0" : formatDecimal(row.price));
-                pharmacy.put("distance", formatDistance(row.distance));
-                pharmacy.put("rating", row.rating == null ? "N/A" : formatDecimal(row.rating));
-                pharmacy.put("available", Boolean.valueOf(row.stock > 0));
-                pharmacy.put(
-                        "bestPrice",
-                        Boolean.valueOf(row.price != null && bestPrice != null && row.price.compareTo(bestPrice) == 0));
-                pharmacies.add(pharmacy);
+            if (catalogId == null && medicineName == null) {
+                return pharmacies;
             }
 
+            String distanceExpr = distanceExpression(userLat, userLng, "p.latitude", "p.longitude");
+            String productMatch = catalogId == null
+                    ? "m.catalog_id IS NULL AND m.medicine_name = ?"
+                    : "m.catalog_id = ?";
+            String sql = "SELECT m.medicine_id, m.pharmacy_name, m.pharmacy_email, "
+                    + "p.name AS registered_pharmacy_name, p.address, p.phone, m.price, "
+                    + distanceExpr + " AS distance, m.rating, COALESCE(m.stock, 0) AS stock "
+                    + "FROM public.medicines m "
+                    + "LEFT JOIN public.pharmacies p ON m.pharmacy_email = p.email "
+                    + "WHERE " + productMatch + " "
+                    + "AND (NULLIF(TRIM(COALESCE(m.pharmacy_name, '')), '') IS NOT NULL "
+                    + "OR NULLIF(TRIM(COALESCE(m.pharmacy_email, '')), '') IS NOT NULL) "
+                    + "ORDER BY distance ASC NULLS LAST, COALESCE(m.price, 999999), m.pharmacy_name";
+
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                if (catalogId == null) {
+                    statement.setString(1, medicineName);
+                } else {
+                    statement.setInt(1, catalogId.intValue());
+                }
+
+                BigDecimal bestPrice = null;
+                List<RowSnapshot> rows = new ArrayList<RowSnapshot>();
+
+                try (ResultSet resultSet = statement.executeQuery()) {
+                    while (resultSet.next()) {
+                        String pharmacyName = blankToNull(value(resultSet, "pharmacy_name"));
+                        String pharmacyEmail = blankToNull(value(resultSet, "pharmacy_email"));
+                        BigDecimal price = decimal(resultSet, "price");
+                        int medicineId = resultSet.getInt("medicine_id");
+                        int stock = resultSet.getInt("stock");
+
+                        if (price != null && (bestPrice == null || price.compareTo(bestPrice) < 0)) {
+                            bestPrice = price;
+                        }
+
+                        rows.add(new RowSnapshot(
+                                medicineId,
+                                firstNonBlank(pharmacyName, value(resultSet, "registered_pharmacy_name"), pharmacyEmail),
+                                firstNonBlank(pharmacyEmail, ""),
+                                blankToNull(value(resultSet, "address")),
+                                blankToNull(value(resultSet, "phone")),
+                                price,
+                                decimal(resultSet, "distance"),
+                                decimal(resultSet, "rating"),
+                                stock));
+                    }
+                }
+
+                for (RowSnapshot row : rows) {
+                    Map<String, Object> pharmacy = new LinkedHashMap<String, Object>();
+                    pharmacy.put("medicineId", Integer.valueOf(row.medicineId));
+                    pharmacy.put("name", row.name);
+                    pharmacy.put("email", row.email);
+                    pharmacy.put("address", row.address);
+                    pharmacy.put("phone", row.phone);
+                    pharmacy.put("price", row.price == null ? "0" : formatDecimal(row.price));
+                    pharmacy.put("stock", Integer.valueOf(row.stock));
+                    pharmacy.put("distance", formatDistance(row.distance));
+                    pharmacy.put("rating", row.rating == null ? "N/A" : formatDecimal(row.rating));
+                    pharmacy.put("available", Boolean.valueOf(row.stock > 0));
+                    pharmacy.put(
+                            "bestPrice",
+                            Boolean.valueOf(row.price != null && bestPrice != null && row.price.compareTo(bestPrice) == 0));
+                    pharmacies.add(pharmacy);
+                }
+            }
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to load pharmacies for medicine.", e);
         }
 
         return pharmacies;
-    }
-
-    private String findMedicineNameById(int id) {
-        String sql = "SELECT medicine_name FROM public.medicines WHERE medicine_id = ?";
-        try (Connection connection = DBConnection.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, id);
-            try (ResultSet resultSet = statement.executeQuery()) {
-                if (resultSet.next()) {
-                    return blankToNull(value(resultSet, "medicine_name"));
-                }
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Failed to resolve medicine name.", e);
-        }
-        return null;
     }
 
     public List<Map<String, String>> getMedicinesByPharmacy(String pharmacyEmail) {
@@ -579,43 +641,53 @@ public void reduceStock(List<Map<String, String>> orderItems) {
     }
 }
 
-    private Summary getSummaryByMedicineName(
+    private Summary getSummaryForProduct(
             Connection connection,
+            Integer catalogId,
             String medicineName,
             Double userLat,
             Double userLng) throws SQLException {
         Summary summary = new Summary();
-        if (medicineName == null) {
+        if (catalogId == null && medicineName == null) {
             return summary;
         }
+
+        String productMatch = catalogId == null
+                ? "m.catalog_id IS NULL AND m.medicine_name = ?"
+                : "m.catalog_id = ?";
+        String pharmacyListingCondition = "(NULLIF(TRIM(COALESCE(m.pharmacy_name, '')), '') IS NOT NULL "
+                + "OR NULLIF(TRIM(COALESCE(m.pharmacy_email, '')), '') IS NOT NULL)";
 
         String avgDistanceExpr = hasLocation(userLat, userLng)
                 ? "AVG(" + distanceExpression(userLat, userLng, "p.latitude", "p.longitude") + ") "
                 + "FILTER (WHERE p.latitude IS NOT NULL AND p.longitude IS NOT NULL "
-                + "AND (NULLIF(TRIM(COALESCE(m.pharmacy_name, '')), '') IS NOT NULL "
-                + "OR NULLIF(TRIM(COALESCE(m.pharmacy_email, '')), '') IS NOT NULL)) AS avg_distance, "
+                + "AND " + pharmacyListingCondition + ") AS avg_distance, "
                 : "NULL AS avg_distance, ";
 
         String sql = "SELECT "
-                + "COUNT(*) FILTER (WHERE (NULLIF(TRIM(COALESCE(m.pharmacy_name, '')), '') IS NOT NULL "
-                + "OR NULLIF(TRIM(COALESCE(m.pharmacy_email, '')), '') IS NOT NULL)) AS total_pharmacies, "
-                + "MIN(m.price) FILTER (WHERE m.price IS NOT NULL AND (NULLIF(TRIM(COALESCE(m.pharmacy_name, '')), '') IS NOT NULL "
-                + "OR NULLIF(TRIM(COALESCE(m.pharmacy_email, '')), '') IS NOT NULL)) AS lowest_price, "
-                + "MAX(m.price) FILTER (WHERE m.price IS NOT NULL AND (NULLIF(TRIM(COALESCE(m.pharmacy_name, '')), '') IS NOT NULL "
-                + "OR NULLIF(TRIM(COALESCE(m.pharmacy_email, '')), '') IS NOT NULL)) AS highest_price, "
+                + "COUNT(*) FILTER (WHERE " + pharmacyListingCondition + ") AS total_listings, "
+                + "COUNT(*) FILTER (WHERE " + pharmacyListingCondition + " AND COALESCE(m.stock, 0) > 0) "
+                + "AS in_stock_listings, "
+                + "MIN(m.price) FILTER (WHERE m.price IS NOT NULL AND " + pharmacyListingCondition + ") AS lowest_price, "
+                + "MAX(m.price) FILTER (WHERE m.price IS NOT NULL AND " + pharmacyListingCondition + ") AS highest_price, "
                 + avgDistanceExpr
                 + "MAX(NULLIF(TRIM(m.manufacturer), '')) AS manufacturer, "
                 + "MAX(NULLIF(TRIM(m.strip_info), '')) AS strip_info, "
                 + "MAX(m.tablets_per_strip) AS tablets_per_strip "
                 + "FROM public.medicines m "
                 + "LEFT JOIN public.pharmacies p ON m.pharmacy_email = p.email "
-                + "WHERE m.medicine_name = ?";
+                + "WHERE " + productMatch;
 
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, medicineName);
+            if (catalogId == null) {
+                statement.setString(1, medicineName);
+            } else {
+                statement.setInt(1, catalogId.intValue());
+            }
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (resultSet.next()) {
-                    summary.totalPharmacies = resultSet.getInt("total_pharmacies");
+                    summary.totalListings = resultSet.getInt("total_listings");
+                    summary.inStockListings = resultSet.getInt("in_stock_listings");
                     summary.lowestPrice = decimal(resultSet, "lowest_price");
                     summary.highestPrice = decimal(resultSet, "highest_price");
                     summary.avgDistance = decimal(resultSet, "avg_distance");
@@ -679,11 +751,22 @@ public void reduceStock(List<Map<String, String>> orderItems) {
                 return matcher.group(1).replaceAll("\\s+", " ").trim();
             }
         }
-        return "Check packaging";
+        return "";
     }
 
     private String defaultStripInfo(int tabletsPerStrip) {
         return tabletsPerStrip + " tablets/strip";
+    }
+
+    private String defaultPackageDescription(int unitsPerPack, String unitLabel) {
+        return unitsPerPack + " " + firstNonBlank(unitLabel, "units") + "/pack";
+    }
+
+    private String prescriptionStatus(Boolean prescriptionRequired) {
+        if (prescriptionRequired == null) {
+            return "Not specified";
+        }
+        return prescriptionRequired.booleanValue() ? "Prescription required" : "Not required";
     }
 
     private String formatCount(int count) {
@@ -721,7 +804,8 @@ public void reduceStock(List<Map<String, String>> orderItems) {
     }
 
     private static final class Summary {
-        private int totalPharmacies;
+        private int totalListings;
+        private int inStockListings;
         private BigDecimal lowestPrice;
         private BigDecimal highestPrice;
         private BigDecimal avgDistance;
@@ -731,22 +815,31 @@ public void reduceStock(List<Map<String, String>> orderItems) {
     }
 
     private static final class RowSnapshot {
+        private final int medicineId;
         private final String name;
         private final String email;
+        private final String address;
+        private final String phone;
         private final BigDecimal price;
         private final BigDecimal distance;
         private final BigDecimal rating;
         private final int stock;
 
         private RowSnapshot(
+                int medicineId,
                 String name,
                 String email,
+                String address,
+                String phone,
                 BigDecimal price,
                 BigDecimal distance,
                 BigDecimal rating,
                 int stock) {
+            this.medicineId = medicineId;
             this.name = name;
             this.email = email;
+            this.address = address;
+            this.phone = phone;
             this.price = price;
             this.distance = distance;
             this.rating = rating;

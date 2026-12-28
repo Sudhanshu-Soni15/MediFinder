@@ -66,7 +66,7 @@
         <span class="px-2">/</span>
         <span id="breadcrumbName" class="font-medium text-ink">
           <c:choose>
-            <c:when test="${not empty medicine}">${medicine.name}</c:when>
+            <c:when test="${not empty medicine}"><c:out value="${medicine.name}" /></c:when>
             <c:otherwise>Medicine not found</c:otherwise>
           </c:choose>
         </span>
@@ -91,85 +91,113 @@
           </div>
         </c:when>
         <c:otherwise>
-          <div class="mt-6 grid gap-8 lg:grid-cols-2">
+          <div class="mt-6 space-y-8">
             <section class="rounded-3xl bg-white p-6 shadow-soft sm:p-8">
-              <div class="grid items-start gap-6 sm:grid-cols-[140px_1fr]">
-                <div class="flex items-center justify-center rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                  <svg class="h-24 w-24 text-teal" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="4">
-                    <rect x="18" y="30" width="84" height="60" rx="16" fill="rgba(245,158,11,0.15)" stroke="currentColor" />
-                    <line x1="40" y1="60" x2="80" y2="60" />
-                    <line x1="60" y1="40" x2="60" y2="80" />
-                  </svg>
+              <div class="grid items-start gap-6 sm:grid-cols-[160px_1fr] lg:grid-cols-[192px_1fr]">
+                <div class="flex min-h-32 items-center justify-center rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:min-h-40 lg:min-h-48">
+                  <c:choose>
+                    <c:when test="${not empty medicine.imageUrl}">
+                      <img src="<c:out value='${medicine.imageUrl}' />" alt="<c:out value='${medicine.name}' />" class="h-32 w-32 rounded-xl object-contain sm:h-40 sm:w-40 lg:h-48 lg:w-48" onerror="this.hidden=true; this.parentElement.querySelector('[data-image-fallback]').hidden=false;" />
+                      <div data-image-fallback hidden class="flex h-32 w-32 items-center justify-center text-teal sm:h-40 sm:w-40 lg:h-48 lg:w-48">
+                        <svg class="h-20 w-20" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true">
+                          <rect x="18" y="30" width="84" height="60" rx="16" fill="rgba(245,158,11,0.15)" stroke="currentColor" />
+                          <line x1="40" y1="60" x2="80" y2="60" />
+                          <line x1="60" y1="40" x2="60" y2="80" />
+                        </svg>
+                      </div>
+                    </c:when>
+                    <c:otherwise>
+                      <div class="flex h-32 w-32 items-center justify-center text-teal sm:h-40 sm:w-40 lg:h-48 lg:w-48" aria-label="Product image unavailable">
+                        <svg class="h-20 w-20" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="4" aria-hidden="true">
+                          <rect x="18" y="30" width="84" height="60" rx="16" fill="rgba(245,158,11,0.15)" stroke="currentColor" />
+                          <line x1="40" y1="60" x2="80" y2="60" />
+                          <line x1="60" y1="40" x2="60" y2="80" />
+                        </svg>
+                      </div>
+                    </c:otherwise>
+                  </c:choose>
                 </div>
                 <div>
                   <p class="text-xs uppercase tracking-[0.25em] text-slate-500">Medicine Details</p>
-                  <h2 id="medicineName" class="mt-3 text-2xl font-bold text-ink sm:text-3xl">${medicine.name}</h2>
-                  <p id="medicineDescription" class="mt-3 text-sm text-slate-600">${medicine.description}</p>
+                  <h1 id="medicineName" class="mt-3 text-2xl font-bold text-ink sm:text-3xl"><c:out value="${medicine.name}" /></h1>
+                  <div class="mt-4 flex flex-wrap gap-2 text-sm text-slate-600">
+                    <c:if test="${not empty medicine.brandName}"><span class="rounded-full bg-orange-50 px-3 py-1">Brand: <c:out value="${medicine.brandName}" /></span></c:if>
+                    <c:if test="${not empty medicine.genericName}"><span class="rounded-full bg-orange-50 px-3 py-1">Salt: <c:out value="${medicine.genericName}" /></span></c:if>
+                    <c:if test="${not empty medicine.strength}"><span class="rounded-full bg-slate-100 px-3 py-1">Strength: <c:out value="${medicine.strength}" /></span></c:if>
+                    <c:if test="${not empty medicine.dosageForm}"><span class="rounded-full bg-slate-100 px-3 py-1">Dosage form: <c:out value="${medicine.dosageForm}" /></span></c:if>
+                  </div>
+                  <div class="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+                    <c:if test="${not empty medicine.manufacturer}">
+                      <p><span class="text-slate-500">Manufacturer:</span> <span class="font-semibold text-ink"><c:out value="${medicine.manufacturer}" /></span></p>
+                    </c:if>
+                    <c:if test="${not empty medicine.packageDescription}">
+                      <p><span class="text-slate-500">Package:</span> <span class="font-semibold text-ink"><c:out value="${medicine.packageDescription}" /></span></p>
+                    </c:if>
+                  </div>
+                  <p class="mt-4 text-sm text-slate-600">Prescription status:
+                    <c:choose>
+                      <c:when test="${medicine.prescriptionRequired ne null and medicine.prescriptionRequired}">Prescription required</c:when>
+                      <c:when test="${medicine.prescriptionRequired ne null and not medicine.prescriptionRequired}">Not required</c:when>
+                      <c:otherwise>Not specified</c:otherwise>
+                    </c:choose>
+                  </p>
                 </div>
-              </div>
-
-              <div class="mt-6 grid gap-4 sm:grid-cols-2">
-                <div class="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                  <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Manufacturer</p>
-                  <p id="medicineManufacturer" class="mt-2 font-semibold text-ink">${medicine.manufacturer}</p>
-                </div>
-                <div class="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                  <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Category</p>
-                  <p id="medicineCategory" class="mt-2 font-semibold text-ink">${medicine.category}</p>
-                </div>
-                <div class="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                  <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Dosage</p>
-                  <p id="medicineDosage" class="mt-2 font-semibold text-ink">${medicine.dosage}</p>
-                </div>
-                <div class="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                  <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Prescription Required</p>
-                  <p id="medicinePrescription" class="mt-2 font-semibold text-ink">${medicine.prescription}</p>
-                </div>
-                <div class="rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:col-span-2">
-                  <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Side Effects</p>
-                  <p id="medicineSideEffects" class="mt-2 font-semibold text-ink">${medicine.sideEffects}</p>
-                </div>
-              </div>
-
-              <div class="mt-6 rounded-2xl border border-slate-100 bg-white p-4">
-                <p class="text-sm font-semibold text-ink">Usage Notes</p>
-                <p id="medicineUsage" class="mt-2 text-sm text-slate-600">${medicine.usage}</p>
               </div>
             </section>
 
-            <section class="space-y-6">
-              <div class="rounded-3xl bg-white p-6 shadow-soft">
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <p class="text-sm text-slate-500">Available at</p>
-                    <p class="text-2xl font-semibold text-ink">${medicine.availableCount}</p>
+            <c:if test="${not empty medicine.category or not empty medicine.composition}">
+              <section class="grid gap-4 sm:grid-cols-2">
+                <c:if test="${not empty medicine.category}">
+                  <div class="rounded-2xl bg-white p-5 shadow-soft">
+                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Category</p>
+                    <p class="mt-2 font-semibold text-ink"><c:out value="${medicine.category}" /></p>
                   </div>
-                  <span class="rounded-full bg-teal/20 px-3 py-1 text-xs font-semibold text-teal">
-                    Live prices &middot; Updated today
-                  </span>
+                </c:if>
+                <c:if test="${not empty medicine.composition}">
+                  <div class="rounded-2xl bg-white p-5 shadow-soft">
+                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Composition</p>
+                    <p class="mt-2 text-sm text-ink"><c:out value="${medicine.composition}" /></p>
+                  </div>
+                </c:if>
+              </section>
+            </c:if>
+
+            <c:if test="${not empty medicine.description or not empty medicine.keyBenefits or not empty medicine.directionsForUse or not empty medicine.safetyInformation}">
+              <details class="rounded-3xl bg-white p-6 shadow-soft sm:p-8">
+                <summary class="cursor-pointer text-lg font-semibold text-ink">More product information</summary>
+                <div class="mt-5 space-y-5 text-sm text-slate-600">
+                  <c:if test="${not empty medicine.description}">
+                    <section><h2 class="font-semibold text-ink">About this medicine</h2><p class="mt-2 whitespace-pre-line"><c:out value="${medicine.description}" /></p></section>
+                  </c:if>
+                  <c:if test="${not empty medicine.keyBenefits}">
+                    <section><h2 class="font-semibold text-ink">Key benefits</h2><p class="mt-2 whitespace-pre-line"><c:out value="${medicine.keyBenefits}" /></p></section>
+                  </c:if>
+                  <c:if test="${not empty medicine.directionsForUse}">
+                    <section><h2 class="font-semibold text-ink">Directions for use</h2><p class="mt-2 whitespace-pre-line"><c:out value="${medicine.directionsForUse}" /></p></section>
+                  </c:if>
+                  <c:if test="${not empty medicine.safetyInformation}">
+                    <section><h2 class="font-semibold text-ink">Safety information</h2><p class="mt-2 whitespace-pre-line"><c:out value="${medicine.safetyInformation}" /></p></section>
+                  </c:if>
                 </div>
-                <div class="mt-6 grid gap-4 sm:grid-cols-3">
+              </details>
+            </c:if>
+
+            <section class="space-y-5">
+              <div class="rounded-3xl bg-white p-6 shadow-soft sm:p-8">
+                <h2 class="text-2xl font-semibold text-ink">Pharmacy comparison</h2>
+                <div class="mt-5 grid gap-4 sm:grid-cols-3">
                   <div class="rounded-2xl bg-slate-50 p-4">
-                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Lowest Price</p>
-                    <p class="mt-2 text-lg font-semibold text-ink">&#8377;${medicine.lowestPrice}</p>
+                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Pharmacy listings</p>
+                    <p class="mt-2 text-2xl font-semibold text-ink"><c:out value="${medicine.totalListings}" /></p>
                   </div>
                   <div class="rounded-2xl bg-slate-50 p-4">
-                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Highest Price</p>
-                    <p class="mt-2 text-lg font-semibold text-ink">&#8377;${medicine.highestPrice}</p>
+                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Currently in stock</p>
+                    <p class="mt-2 text-2xl font-semibold text-ink"><c:out value="${medicine.inStockListings}" /></p>
                   </div>
                   <div class="rounded-2xl bg-slate-50 p-4">
-                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Avg Distance</p>
-                    <p class="mt-2 text-lg font-semibold text-ink">
-                      <c:choose>
-                        <c:when test="${empty medicine.avgDistance or medicine.avgDistance eq 'N/A'}">N/A</c:when>
-                        <c:otherwise><fmt:formatNumber value="${fn:replace(medicine.avgDistance, ' km', '')}" maxFractionDigits="1" /> km</c:otherwise>
-                      </c:choose>
-                    </p>
-                  </div>
-                  <div class="rounded-2xl bg-slate-50 p-4 sm:col-span-3">
-                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Strip Details</p>
-                    <p class="mt-2 text-lg font-semibold text-ink">${medicine.stripInfo}</p>
-                    <p class="mt-1 text-sm text-slate-600">Price shown below is per strip.</p>
+                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Lowest listed price</p>
+                    <p class="mt-2 text-2xl font-semibold text-ink"><c:choose><c:when test="${empty medicine.lowestPrice}">N/A</c:when><c:otherwise>&#8377;<c:out value="${medicine.lowestPrice}" /></c:otherwise></c:choose></p>
+                    <p class="mt-1 text-xs text-slate-500">Price per pack</p>
                   </div>
                 </div>
               </div>
@@ -184,22 +212,20 @@
                 <c:forEach var="pharmacy" items="${pharmacyResults}" varStatus="pharmacyStatus">
                   <form method="post" action="MedicineDetailsServlet" class="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-soft transition hover:-translate-y-1 hover:shadow-xl">
                     <input type="hidden" name="addToCart" value="true" />
-                    <input type="hidden" name="id" value="${medicine.id}" />
-                    <input type="hidden" name="name" value="${medicine.name}" />
-                    <input type="hidden" name="price" value="${pharmacy.price}" />
-                    <input type="hidden" name="pharmacyName" value="${pharmacy.name}" />
-                    <input type="hidden" name="pharmacyEmail" value="${pharmacy.email}" />
-                    <input type="hidden" name="stripInfo" value="${medicine.stripInfo}" />
-                    <input type="hidden" name="tabletsPerStrip" value="${medicine.tabletsPerStrip}" />
-                    <input type="hidden" name="available" value="${pharmacy.available}" />
+                    <input type="hidden" name="id" value="<c:out value='${pharmacy.medicineId}' />" />
+                    <input type="hidden" name="name" value="<c:out value='${medicine.name}' />" />
+                    <input type="hidden" name="price" value="<c:out value='${pharmacy.price}' />" />
+                    <input type="hidden" name="pharmacyName" value="<c:out value='${pharmacy.name}' />" />
+                    <input type="hidden" name="pharmacyEmail" value="<c:out value='${pharmacy.email}' />" />
+                    <input type="hidden" name="stripInfo" value="<c:out value='${medicine.packageDescription}' />" />
+                    <input type="hidden" name="tabletsPerStrip" value="<c:out value='${medicine.unitsPerPack}' />" />
+                    <input type="hidden" name="available" value="<c:out value='${pharmacy.available}' />" />
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div>
-                        <h4 class="text-lg font-semibold text-ink">${pharmacy.name}</h4>
-                        <p class="inline-flex items-center gap-1 text-sm text-slate-500">
-                          <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" />
-                          </svg>
-                          Distance:
+                        <h3 class="text-lg font-semibold text-ink"><c:out value="${pharmacy.name}" /></h3>
+                        <c:if test="${not empty pharmacy.address}"><p class="mt-1 text-sm text-slate-600"><c:out value="${pharmacy.address}" /></p></c:if>
+                        <c:if test="${not empty pharmacy.phone}"><p class="mt-1 text-sm text-slate-600">Phone: <c:out value="${pharmacy.phone}" /></p></c:if>
+                        <p class="mt-2 text-sm text-slate-500">Distance:
                           <c:choose>
                             <c:when test="${empty pharmacy.distance or pharmacy.distance eq 'N/A'}">N/A</c:when>
                             <c:otherwise><fmt:formatNumber value="${fn:replace(pharmacy.distance, ' km', '')}" maxFractionDigits="1" /> km</c:otherwise>
@@ -208,36 +234,28 @@
                       </div>
                       <div class="flex flex-wrap items-center gap-2">
                         <c:choose>
-                          <c:when test="${pharmacy.available}">
-                            <span class="rounded-full bg-mint/20 px-3 py-1 text-xs font-semibold text-mint">Available</span>
-                          </c:when>
-                          <c:otherwise>
-                            <span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-600">Out of stock</span>
-                          </c:otherwise>
+                          <c:when test="${pharmacy.available}"><span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">In stock</span></c:when>
+                          <c:otherwise><span class="rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-600">Out of stock</span></c:otherwise>
                         </c:choose>
-                        <c:if test="${pharmacy.bestPrice}">
-                          <span class="rounded-full bg-green-100 px-2 py-1 text-xs text-green-700">Best Price</span>
-                        </c:if>
+                        <c:if test="${pharmacy.bestPrice}"><span class="rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-700">Best Price</span></c:if>
                       </div>
                     </div>
-                    <div class="flex flex-col gap-2 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
-                      <span class="font-semibold text-ink">Price per strip: &#8377;${pharmacy.price}</span>
-                      <span>Rating: &#9733; ${pharmacy.rating}</span>
+                    <div class="grid gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-3">
+                      <p class="font-semibold text-ink">Price per pack: &#8377;<c:out value="${pharmacy.price}" /></p>
+                      <p class="text-sm text-slate-600">Stock: <c:out value="${pharmacy.stock}" /> packs</p>
+                      <p class="text-sm text-slate-600">Rating: &#9733; <c:out value="${pharmacy.rating}" /></p>
                     </div>
                     <div class="grid gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                       <div>
-                        <label for="qty-${pharmacyStatus.index}" class="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Quantity</label>
-                        <input id="qty-${pharmacyStatus.index}" type="number" name="quantity" min="1" value="1" data-quantity-input data-tablets-per-strip="${medicine.tabletsPerStrip}" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
+                        <label for="qty-${pharmacyStatus.index}" class="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Packs</label>
+                        <input id="qty-${pharmacyStatus.index}" type="number" name="quantity" min="1" value="1" data-quantity-input data-units-per-pack="<c:out value='${medicine.unitsPerPack}' />" class="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:ring-4 focus:ring-orange-100" />
                       </div>
                       <div class="text-sm text-slate-600">
-                        <p class="font-semibold text-ink">${medicine.stripInfo}</p>
-                        <p class="mt-1">Total tablets: <span data-total-tablets>${medicine.tabletsPerStrip}</span></p>
+                        <p class="font-semibold text-ink"><c:out value="${medicine.packageDescription}" /></p>
+                        <p class="mt-1">Total units: <span data-total-units><c:out value="${medicine.unitsPerPack}" /></span></p>
                       </div>
                       <button type="submit" class="inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-pink-500 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.02] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto" <c:if test="${not pharmacy.available}">disabled</c:if>>
-                        <c:choose>
-                          <c:when test="${pharmacy.available}">Add to Cart</c:when>
-                          <c:otherwise>Out of Stock</c:otherwise>
-                        </c:choose>
+                        <c:choose><c:when test="${pharmacy.available}">Add to Cart</c:when><c:otherwise>Out of Stock</c:otherwise></c:choose>
                       </button>
                     </div>
                   </form>
@@ -246,34 +264,24 @@
             </section>
           </div>
 
-          <section class="mt-12">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <h3 class="text-2xl font-semibold text-ink">Related medicines</h3>
-              <a href="<c:url value='/search.jsp' />" class="text-sm font-semibold text-teal">View all</a>
-            </div>
-
-            <c:if test="${empty relatedMedicines}">
-              <div class="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white/70 p-6 text-sm text-slate-500">
-                No related medicines available.
+          <c:if test="${not empty relatedMedicines}">
+            <section class="mt-12">
+              <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <h2 class="text-2xl font-semibold text-ink">Related medicines</h2>
+                <a href="<c:url value='/search.jsp' />" class="text-sm font-semibold text-teal">View all</a>
               </div>
-            </c:if>
-
-            <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              <c:forEach var="related" items="${relatedMedicines}">
-                <c:url var="relatedUrl" value="/MedicineDetailsServlet">
-                  <c:param name="id" value="${related.id}" />
-                </c:url>
-
-                <article class="rounded-2xl bg-white p-5 shadow-soft transition hover:-translate-y-1 hover:shadow-xl">
-                  <h4 class="text-lg font-semibold text-ink">${related.name}</h4>
-                  <p class="mt-2 text-sm text-slate-600">${related.description}</p>
-                  <a href="${relatedUrl}" class="mt-4 block w-full rounded-lg bg-orange-500 px-4 py-2 text-center text-sm font-semibold text-white transition hover:bg-orange-600">
-                    View Details
-                  </a>
-                </article>
-              </c:forEach>
-            </div>
-          </section>
+              <div class="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                <c:forEach var="related" items="${relatedMedicines}">
+                  <c:url var="relatedUrl" value="/MedicineDetailsServlet"><c:param name="id" value="${related.id}" /></c:url>
+                  <article class="rounded-2xl bg-white p-5 shadow-soft transition hover:-translate-y-1 hover:shadow-xl">
+                    <h3 class="text-lg font-semibold text-ink"><c:out value="${related.name}" /></h3>
+                    <p class="mt-2 text-sm text-slate-600"><c:out value="${related.description}" /></p>
+                    <a href="<c:out value='${relatedUrl}' />" class="mt-4 block w-full rounded-lg bg-orange-500 px-4 py-2 text-center text-sm font-semibold text-white transition hover:bg-orange-600">View Details</a>
+                  </article>
+                </c:forEach>
+              </div>
+            </section>
+          </c:if>
         </c:otherwise>
       </c:choose>
     </div>
@@ -285,15 +293,15 @@
     (function () {
       document.querySelectorAll("[data-quantity-input]").forEach(function (input) {
         var wrapper = input.closest("form");
-        var totalTarget = wrapper ? wrapper.querySelector("[data-total-tablets]") : null;
-        var tabletsPerStrip = parseInt(input.getAttribute("data-tablets-per-strip"), 10);
+        var totalTarget = wrapper ? wrapper.querySelector("[data-total-units]") : null;
+        var unitsPerPack = parseInt(input.getAttribute("data-units-per-pack"), 10);
 
         if (!totalTarget) {
           return;
         }
 
-        if (isNaN(tabletsPerStrip) || tabletsPerStrip < 1) {
-          tabletsPerStrip = 10;
+        if (isNaN(unitsPerPack) || unitsPerPack < 1) {
+          unitsPerPack = 10;
         }
 
         function updateTotal() {
@@ -303,7 +311,7 @@
             input.value = "1";
           }
 
-          totalTarget.textContent = String(quantity * tabletsPerStrip);
+          totalTarget.textContent = String(quantity * unitsPerPack);
         }
 
         input.addEventListener("input", updateTotal);

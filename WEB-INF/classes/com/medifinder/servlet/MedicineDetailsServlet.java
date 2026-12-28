@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.servlet.RequestDispatcher;
 import javax.servlet.ServletException;
@@ -73,6 +74,8 @@ public class MedicineDetailsServlet extends HttpServlet {
         if (medicineId != null) {
             medicine = medicineDAO.getMedicineById(medicineId.intValue(), userLat, userLon);
             if (medicine != null) {
+                medicine.put("imageUrl", buildSafeImageUrl(request, medicine.get("imagePath")));
+                medicine.remove("imagePath");
                 pharmacyResults = medicineDAO.getPharmaciesByMedicineId(medicineId.intValue(), userLat, userLon);
                 prioritizeSelectedPharmacy(pharmacyResults, request.getParameter("pharmacyEmail"));
             }
@@ -88,6 +91,47 @@ public class MedicineDetailsServlet extends HttpServlet {
 
         RequestDispatcher dispatcher = request.getRequestDispatcher("/medicine_details.jsp");
         dispatcher.forward(request, response);
+    }
+
+    /** Builds a browser URL only for supported relative paths in the medicine image directory. */
+    private String buildSafeImageUrl(HttpServletRequest request, Object storedPath) {
+        if (!(storedPath instanceof String)) {
+            return null;
+        }
+
+        String imagePath = (String) storedPath;
+        if (imagePath.isEmpty() || imagePath.length() > 500
+                || !imagePath.startsWith("images/medicines/")
+                || imagePath.indexOf('\\') >= 0 || imagePath.indexOf(':') >= 0
+                || imagePath.indexOf('?') >= 0 || imagePath.indexOf('#') >= 0
+                || imagePath.indexOf('%') >= 0) {
+            return null;
+        }
+
+        String[] segments = imagePath.split("/", -1);
+        if (segments.length < 3 || !"images".equals(segments[0]) || !"medicines".equals(segments[1])) {
+            return null;
+        }
+        for (int index = 2; index < segments.length; index++) {
+            String segment = segments[index];
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)
+                    || segment.contains("..") || !segment.matches("[A-Za-z0-9._-]+")) {
+                return null;
+            }
+        }
+
+        String fileName = segments[segments.length - 1];
+        int extensionStart = fileName.lastIndexOf('.');
+        if (extensionStart <= 0) {
+            return null;
+        }
+        String extension = fileName.substring(extensionStart + 1).toLowerCase(Locale.ROOT);
+        if (!"jpg".equals(extension) && !"jpeg".equals(extension)
+                && !"png".equals(extension) && !"webp".equals(extension)) {
+            return null;
+        }
+
+        return request.getContextPath() + "/" + imagePath;
     }
 
     private void handleAddToCart(
