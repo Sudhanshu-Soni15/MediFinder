@@ -59,8 +59,12 @@ StringBuilder sql = new StringBuilder(
                 + longitudeExpr + " AS longitude, m.rating, "
                 + "m.pharmacy_email, m.pharmacy_name, m.tablets_per_strip, m.strip_info "
                 + "FROM public.medicines m "
+                + "LEFT JOIN public.medicine_catalog c ON m.catalog_id = c.catalog_id "
                 + (hasLocation ? "LEFT JOIN public.pharmacies p ON m.pharmacy_email = p.email " : "")
-                + "WHERE m.medicine_name ILIKE ?");
+                + "WHERE (m.medicine_name ILIKE ? OR c.medicine_name ILIKE ? "
+                + "OR c.brand_name ILIKE ? OR c.generic_name ILIKE ? OR c.composition ILIKE ? "
+                + "OR m.manufacturer ILIKE ? OR m.category ILIKE ? "
+                + "OR c.manufacturer ILIKE ? OR c.category ILIKE ?)");
 
 if (availability) {
             sql.append(" AND COALESCE(m.stock, 0) > 0");
@@ -85,7 +89,10 @@ if (availability) {
              PreparedStatement statement = connection.prepareStatement(sql.toString())) {
 
             int index = 1;
-            statement.setString(index++, "%" + safeQuery + "%");
+            String searchPattern = "%" + safeQuery + "%";
+            for (int searchField = 0; searchField < 9; searchField++) {
+                statement.setString(index++, searchPattern);
+            }
 
             if (filterByRating) {
                 statement.setDouble(index++, Double.parseDouble(safeRating));
