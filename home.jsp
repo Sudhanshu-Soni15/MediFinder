@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
+
 <!doctype html>
 <html lang="en">
 
@@ -156,6 +157,11 @@
         <jsp:include page="/includes/cta.jsp" />
       </c:when>
       <c:otherwise>
+        <c:choose>
+          <c:when test="${sessionScope.role eq 'PHARMACY'}">
+            <jsp:include page="/includes/pharmacy-home.jsp" />
+          </c:when>
+          <c:otherwise>
         <section class="relative overflow-hidden px-4 py-12 sm:px-6 sm:py-16 lg:py-24" style="background: var(--bg-gradient)">
           <div class="absolute right-20 top-20 h-72 w-72 rounded-full bg-teal/30 blur-3xl"></div>
           <div class="absolute -bottom-10 -left-10 h-72 w-72 rounded-full bg-coral/20 blur-3xl"></div>
@@ -179,16 +185,6 @@
                     </a>
                   </div>
                 </c:when>
-                <c:when test="${sessionScope.role eq 'PHARMACY'}">
-                  <div class="mt-8 grid gap-4 sm:grid-cols-2">
-                    <a href="pharmacy_dashboard.jsp" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-6 py-4 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
-                      Go to Dashboard
-                    </a>
-                    <a href="add_medicine.jsp" class="inline-flex items-center justify-center rounded-2xl border border-orange-200 bg-orange-50 px-6 py-4 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
-                      Add Medicine
-                    </a>
-                  </div>
-                </c:when>
                 <c:otherwise>
                   <div class="mt-8 grid gap-4 sm:grid-cols-3">
                     <a href="search.jsp" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-6 py-4 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
@@ -208,6 +204,8 @@
         </section>
 
         <jsp:include page="/includes/features.jsp" />
+          </c:otherwise>
+        </c:choose>
       </c:otherwise>
     </c:choose>
   </main>
