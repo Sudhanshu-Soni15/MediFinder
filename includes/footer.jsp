@@ -4,6 +4,7 @@
 <c:url var="loginPageUrl" value="/login.jsp" />
 <c:url var="signupPageUrl" value="/signup.jsp" />
 <c:url var="pharmacySignupPageUrl" value="/pharmacy_signup.jsp" />
+<c:url var="adminLoginPageUrl" value="/admin_login.jsp" />
 <footer class="bg-gradient-to-b from-[#1f0f0c] to-black py-14 text-gray-300 sm:py-16">
   <div class="mx-auto max-w-7xl px-4 sm:px-6">
     <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
@@ -53,6 +54,7 @@
           <a href="${loginPageUrl}" class="transition hover:text-white">Login</a>
           <a href="${signupPageUrl}" class="transition hover:text-white">Sign Up</a>
           <a href="${pharmacySignupPageUrl}" class="transition hover:text-white">Register Pharmacy</a>
+          <a href="${adminLoginPageUrl}" class="text-xs text-gray-500 transition hover:text-gray-300">Admin Login</a>
         </div>
       </div>
 
