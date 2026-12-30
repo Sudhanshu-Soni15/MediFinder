@@ -83,6 +83,17 @@ PostgreSQL database
 - `WEB-INF/classes/com/medifinder/` – Java DAO, model, servlet and utility classes.
 - `WEB-INF/lib/` – application libraries, including the JDBC driver where bundled.
 
+## Demo Credentials
+
+The following dedicated accounts are intended for exploring MediFinder (register them first via the application's signup pages if they do not exist yet in your local database):
+
+| Role | Email | Password | What you can explore |
+|---|---|---|---|
+| **Customer Demo** | `demo.customer@example.com` | `DemoCustomer@123` | Search medicines by name/brand/salt, compare nearby pharmacy prices and stock, save location, add items from one pharmacy to cart, place Pickup/COD orders, and view `My Orders`. |
+| **Pharmacy Demo** | `demo.pharmacy@example.com` | `DemoPharmacy@123` | Manage the pharmacy dashboard, select medicines from the shared catalogue, set per-pack prices and stock, and review/update incoming customer orders. |
+
+> **Notice:** These are shared demonstration accounts. Please do not enter personal information. Changes made to demo data may be visible to other visitors. Admin credentials are not published here.
+
 ## Run Locally
 
 ### Prerequisites

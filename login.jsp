@@ -134,7 +134,7 @@ request.setAttribute("loginEmail", email);
         <div class="absolute right-20 top-16 h-72 w-72 rounded-full bg-teal/20 blur-3xl"></div>
         <div class="absolute -bottom-8 left-0 h-72 w-72 rounded-full bg-coral/20 blur-3xl"></div>
 
-        <div class="mx-auto flex min-h-[70vh] max-w-6xl items-center justify-center">
+        <div class="mx-auto flex min-h-[70vh] max-w-6xl flex-col items-center justify-center gap-6">
           <div class="glass w-full max-w-md rounded-3xl p-6 shadow-soft sm:p-8">
             <div class="text-center">
               <div class="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 text-base font-bold text-white shadow-md">
@@ -174,12 +174,6 @@ request.setAttribute("loginEmail", email);
                 </p>
               </c:if>
 
-              <div class="rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-700">
-                <p class="font-semibold">Demo credentials</p>
-                <p class="mt-1">User: user@test.com / 1234</p>
-                <p>Pharmacy: pharmacy@test.com / 1234</p>
-              </div>
-
               <div>
                 <label for="email" class="mb-2 block text-sm font-semibold text-ink">Email</label>
                 <input id="email" name="email" type="email" value="<c:out value='${loginEmail}' />" placeholder="Enter your email" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-orange-300 focus:bg-white focus:ring-4 focus:ring-orange-100" required />
@@ -200,6 +194,74 @@ request.setAttribute("loginEmail", email);
               <a href="signup.jsp" class="font-semibold text-orange-600 transition hover:text-orange-700">Sign up</a>
             </p>
           </div>
+
+          <section aria-labelledby="demoAccessHeading" class="glass w-full max-w-2xl rounded-3xl p-5 shadow-soft sm:p-6">
+            <div class="text-center">
+              <h2 id="demoAccessHeading" class="text-lg font-bold text-ink sm:text-xl">Explore MediFinder Demo</h2>
+              <p class="mt-1 text-xs text-slate-600 sm:text-sm">Use these dedicated accounts to explore customer and pharmacy workflows.</p>
+            </div>
+
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+              <div class="rounded-2xl border border-orange-200 bg-white/90 p-4 shadow-sm">
+                <div class="flex items-center gap-2">
+                  <span class="h-2.5 w-2.5 rounded-full bg-gradient-to-r from-orange-500 to-pink-500" aria-hidden="true"></span>
+                  <h3 class="text-sm font-bold text-ink">Customer Demo</h3>
+                </div>
+                <div class="mt-3 space-y-2 text-xs">
+                  <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-2">
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Email</p>
+                      <p class="truncate font-mono text-slate-700" title="demo.customer@example.com">demo.customer@example.com</p>
+                    </div>
+                    <button type="button" data-copy-value="demo.customer@example.com" aria-label="Copy Customer Demo email" class="shrink-0 rounded-lg border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] font-semibold text-orange-700 transition hover:border-orange-300 hover:bg-orange-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-200">
+                      Copy
+                    </button>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-2.5 py-2">
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Password</p>
+                      <p class="truncate font-mono text-slate-700">DemoCustomer@123</p>
+                    </div>
+                    <button type="button" data-copy-value="DemoCustomer@123" aria-label="Copy Customer Demo password" class="shrink-0 rounded-lg border border-orange-200 bg-orange-50 px-2 py-1 text-[11px] font-semibold text-orange-700 transition hover:border-orange-300 hover:bg-orange-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-200">
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rounded-2xl border border-slate-200 bg-[#2b1f1b] p-4 text-white shadow-sm">
+                <div class="flex items-center gap-2">
+                  <span class="h-2.5 w-2.5 rounded-full bg-amber-400" aria-hidden="true"></span>
+                  <h3 class="text-sm font-bold text-white">Pharmacy Demo</h3>
+                </div>
+                <div class="mt-3 space-y-2 text-xs">
+                  <div class="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/10 px-2.5 py-2">
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-semibold uppercase tracking-wider text-white/55">Email</p>
+                      <p class="truncate font-mono text-white/95" title="demo.pharmacy@example.com">demo.pharmacy@example.com</p>
+                    </div>
+                    <button type="button" data-copy-value="demo.pharmacy@example.com" aria-label="Copy Pharmacy Demo email" class="shrink-0 rounded-lg border border-white/20 bg-white/15 px-2 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60">
+                      Copy
+                    </button>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/10 px-2.5 py-2">
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-semibold uppercase tracking-wider text-white/55">Password</p>
+                      <p class="truncate font-mono text-white/95">DemoPharmacy@123</p>
+                    </div>
+                    <button type="button" data-copy-value="DemoPharmacy@123" aria-label="Copy Pharmacy Demo password" class="shrink-0 rounded-lg border border-white/20 bg-white/15 px-2 py-1 text-[11px] font-semibold text-amber-200 transition hover:bg-white/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/60">
+                      Copy
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <p id="demoCopyStatus" class="sr-only" aria-live="polite"></p>
+            <p class="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/80 px-3.5 py-2.5 text-center text-[11px] leading-5 text-amber-900 sm:text-xs">
+              These are shared demonstration accounts. Please do not enter personal information. Changes made to demo data may be visible to other visitors.
+            </p>
+          </section>
         </div>
       </section>
     </main>
@@ -222,6 +284,56 @@ request.setAttribute("loginEmail", email);
       passwordInput.addEventListener("input", updateSubmitState);
       form.addEventListener("submit", updateSubmitState);
       updateSubmitState();
+    })();
+  </script>
+
+  <script>
+    (function () {
+      const statusEl = document.getElementById("demoCopyStatus");
+
+      function fallbackCopy(value) {
+        const area = document.createElement("textarea");
+        area.value = value;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        try {
+          return document.execCommand("copy");
+        } catch (err) {
+          return false;
+        } finally {
+          document.body.removeChild(area);
+        }
+      }
+
+      document.querySelectorAll("[data-copy-value]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          const value = button.getAttribute("data-copy-value") || "";
+          const originalLabel = "Copy";
+
+          function handleResult(ok) {
+            button.textContent = ok ? "Copied" : "Failed";
+            if (statusEl) {
+              statusEl.textContent = ok ? "Copied to clipboard." : "Could not copy automatically.";
+            }
+            window.setTimeout(function () {
+              button.textContent = originalLabel;
+            }, 1400);
+          }
+
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            navigator.clipboard.writeText(value).then(function () {
+              handleResult(true);
+            }).catch(function () {
+              handleResult(fallbackCopy(value));
+            });
+          } else {
+            handleResult(fallbackCopy(value));
+          }
+        });
+      });
     })();
   </script>
 
