@@ -797,6 +797,158 @@ public void reduceStock(List<Map<String, String>> orderItems) {
         return normalized.toPlainString();
     }
 
+    /** Returns up to 8 active categories, generic names, and brand names that have pharmacy listings. */
+    public Map<String, List<Map<String, Object>>> getHomepageBrowseData() {
+        final int groupLimit = 8;
+        Map<String, List<Map<String, Object>>> data = new LinkedHashMap<String, List<Map<String, Object>>>();
+        List<Map<String, Object>> categories = new ArrayList<Map<String, Object>>();
+        List<Map<String, Object>> genericNames = new ArrayList<Map<String, Object>>();
+        List<Map<String, Object>> brands = new ArrayList<Map<String, Object>>();
+        data.put("categories", categories);
+        data.put("genericNames", genericNames);
+        data.put("brands", brands);
+
+        String categorySql = buildHomepageBrowseSql(
+                "COALESCE(NULLIF(TRIM(c.category), ''), NULLIF(TRIM(m.category), ''))");
+        String genericSql = buildHomepageBrowseSql("NULLIF(TRIM(c.generic_name), '')");
+        String brandSql = buildHomepageBrowseSql("NULLIF(TRIM(c.brand_name), '')");
+
+        try (Connection connection = DBConnection.getConnection()) {
+            categories.addAll(loadBrowseGroup(connection, categorySql, groupLimit));
+            genericNames.addAll(loadBrowseGroup(connection, genericSql, groupLimit));
+            brands.addAll(loadBrowseGroup(connection, brandSql, groupLimit));
+        } catch (SQLException e) {
+            return data;
+        }
+
+        return data;
+    }
+
+    /** Returns up to 4 registered pharmacies with eligible published medicine listings (read-only, no PII). */
+    public List<Map<String, Object>> getFeaturedPharmacies(Double userLat, Double userLng, int limit) {
+        List<Map<String, Object>> pharmacies = new ArrayList<Map<String, Object>>();
+        int safeLimit = limit <= 0 ? 4 : Math.min(limit, 4);
+        boolean validLocation = isValidCoordinatePair(userLat, userLng);
+
+        String sql = validLocation
+                ? "SELECT pharmacy_name, pharmacy_address, listing_count, distance_km "
+                        + "FROM ("
+                        + "SELECT p.name AS pharmacy_name, p.address AS pharmacy_address, "
+                        + "COUNT(m.medicine_id) AS listing_count, "
+                        + "CASE WHEN p.latitude IS NOT NULL AND p.longitude IS NOT NULL "
+                        + "AND p.latitude BETWEEN -90 AND 90 AND p.longitude BETWEEN -180 AND 180 "
+                        + "THEN (6371.0 * acos(LEAST(1.0, GREATEST(-1.0, "
+                        + "cos(radians(?)) * cos(radians(p.latitude)) "
+                        + "* cos(radians(p.longitude) - radians(?)) "
+                        + "+ sin(radians(?)) * sin(radians(p.latitude)))))) "
+                        + "ELSE NULL END AS distance_km "
+                        + "FROM public.pharmacies p "
+                        + "INNER JOIN public.medicines m "
+                        + "ON LOWER(TRIM(m.pharmacy_email)) = LOWER(TRIM(p.email)) "
+                        + "LEFT JOIN public.medicine_catalog c ON m.catalog_id = c.catalog_id "
+                        + "WHERE NULLIF(TRIM(COALESCE(p.name, '')), '') IS NOT NULL "
+                        + "AND NULLIF(TRIM(COALESCE(p.email, '')), '') IS NOT NULL "
+                        + "AND (m.catalog_id IS NULL OR c.is_active = TRUE) "
+                        + "GROUP BY p.pharmacy_id, p.name, p.address, p.latitude, p.longitude "
+                        + "HAVING COUNT(m.medicine_id) > 0"
+                        + ") featured "
+                        + "ORDER BY distance_km ASC NULLS LAST, listing_count DESC, LOWER(TRIM(pharmacy_name)) ASC "
+                        + "LIMIT ?"
+                : "SELECT p.name AS pharmacy_name, p.address AS pharmacy_address, "
+                        + "COUNT(m.medicine_id) AS listing_count, "
+                        + "NULL::DOUBLE PRECISION AS distance_km "
+                        + "FROM public.pharmacies p "
+                        + "INNER JOIN public.medicines m "
+                        + "ON LOWER(TRIM(m.pharmacy_email)) = LOWER(TRIM(p.email)) "
+                        + "LEFT JOIN public.medicine_catalog c ON m.catalog_id = c.catalog_id "
+                        + "WHERE NULLIF(TRIM(COALESCE(p.name, '')), '') IS NOT NULL "
+                        + "AND NULLIF(TRIM(COALESCE(p.email, '')), '') IS NOT NULL "
+                        + "AND (m.catalog_id IS NULL OR c.is_active = TRUE) "
+                        + "GROUP BY p.pharmacy_id, p.name, p.address "
+                        + "HAVING COUNT(m.medicine_id) > 0 "
+                        + "ORDER BY listing_count DESC, LOWER(TRIM(p.name)) ASC "
+                        + "LIMIT ?";
+
+        try (Connection connection = DBConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            int index = 1;
+            if (validLocation) {
+                statement.setDouble(index++, userLat.doubleValue());
+                statement.setDouble(index++, userLng.doubleValue());
+                statement.setDouble(index++, userLat.doubleValue());
+            }
+            statement.setInt(index, safeLimit);
+
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    Map<String, Object> pharmacy = new LinkedHashMap<String, Object>();
+                    pharmacy.put("name", value(resultSet, "pharmacy_name"));
+                    pharmacy.put("address", value(resultSet, "pharmacy_address"));
+                    pharmacy.put("listingCount", Integer.valueOf(resultSet.getInt("listing_count")));
+                    double distanceVal = resultSet.getDouble("distance_km");
+                    if (resultSet.wasNull() || !Double.isFinite(distanceVal)) {
+                        pharmacy.put("distanceKm", null);
+                    } else {
+                        pharmacy.put("distanceKm", Double.valueOf(Math.max(0.0, distanceVal)));
+                    }
+                    pharmacies.add(pharmacy);
+                }
+            }
+        } catch (SQLException e) {
+            return new ArrayList<Map<String, Object>>();
+        }
+
+        return pharmacies;
+    }
+
+    private String buildHomepageBrowseSql(String valueExpression) {
+        return "SELECT MIN(raw_name) AS display_name, COUNT(*) AS listing_count "
+                + "FROM ("
+                + "SELECT " + valueExpression + " AS raw_name "
+                + "FROM public.medicines m "
+                + "LEFT JOIN public.medicine_catalog c ON m.catalog_id = c.catalog_id "
+                + "WHERE (m.catalog_id IS NULL OR c.is_active = TRUE) "
+                + "AND (NULLIF(TRIM(COALESCE(m.pharmacy_name, '')), '') IS NOT NULL "
+                + "OR NULLIF(TRIM(COALESCE(m.pharmacy_email, '')), '') IS NOT NULL)"
+                + ") browse_source "
+                + "WHERE raw_name IS NOT NULL "
+                + "GROUP BY LOWER(raw_name) "
+                + "ORDER BY COUNT(*) DESC, MIN(LOWER(raw_name)) ASC "
+                + "LIMIT ?";
+    }
+
+    private List<Map<String, Object>> loadBrowseGroup(Connection connection, String sql, int limit) {
+        List<Map<String, Object>> items = new ArrayList<Map<String, Object>>();
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, limit);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    String displayName = value(resultSet, "display_name");
+                    if (!displayName.isEmpty()) {
+                        Map<String, Object> item = new LinkedHashMap<String, Object>();
+                        item.put("name", displayName);
+                        item.put("listingCount", Integer.valueOf(resultSet.getInt("listing_count")));
+                        items.add(item);
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            return new ArrayList<Map<String, Object>>();
+        }
+        return items;
+    }
+
+    private boolean isValidCoordinatePair(Double lat, Double lng) {
+        if (lat == null || lng == null) {
+            return false;
+        }
+        double latValue = lat.doubleValue();
+        double lngValue = lng.doubleValue();
+        return Double.isFinite(latValue) && Double.isFinite(lngValue)
+                && latValue >= -90.0 && latValue <= 90.0
+                && lngValue >= -180.0 && lngValue <= 180.0;
+    }
+
     private int parseInt(String value, int fallback) {
         try {
             return Integer.parseInt(value);

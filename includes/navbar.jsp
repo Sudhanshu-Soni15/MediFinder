@@ -32,7 +32,7 @@ request.setAttribute("isAuthPage", Boolean.valueOf(isAuthPage));
 request.setAttribute("isLoginPage", Boolean.valueOf(isLoginPage));
 request.setAttribute("cartCount", Integer.valueOf(cartCount));
 %>
-<c:url var="searchPageUrl" value="/search.jsp" />
+<c:url var="searchPageUrl" value="/search" />
 <c:url var="cartPageUrl" value="/cart.jsp" />
 <c:url var="ordersPageUrl" value="/my_orders.jsp" />
 <c:url var="loginPageUrl" value="/login.jsp" />
@@ -86,10 +86,13 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
               <a href="home.jsp" class="transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                 Home
               </a>
-              <a href="${loginPageUrl}" class="opacity-70 transition duration-200 hover:text-teal hover:text-orange-500 hover:opacity-100">Login</a>
+              <a href="${searchPageUrl}" class="transition duration-200 ${param.active eq 'search' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+                Search Medicines
+              </a>
               <a href="${pharmacySignupPageUrl}" class="whitespace-nowrap rounded-full border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100 sm:px-5">
                 For Pharmacies
               </a>
+              <a href="${loginPageUrl}" class="opacity-70 transition duration-200 hover:text-teal hover:text-orange-500 hover:opacity-100">Login</a>
               <a href="${signupPageUrl}" class="whitespace-nowrap rounded-full bg-gradient-to-r from-[#f97316] to-[#fb7185] px-4 py-2 text-sm font-semibold text-white shadow-lg transition hover:scale-105 sm:px-5">
                 Sign Up
               </a>
@@ -106,11 +109,11 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
               </a>
             </c:when>
             <c:when test="${sessionScope.role eq 'USER'}">
+              <a href="home.jsp" class="transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+                Home
+              </a>
               <a href="${searchPageUrl}" class="transition duration-200 ${param.active eq 'search' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                 Search Medicines
-              </a>
-              <a href="${adminLoginPageUrl}" class="transition duration-200 ${param.active eq 'admin' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
-                Admin Panel
               </a>
               <a href="${cartPageUrl}" class="inline-flex items-center gap-2 transition duration-200 ${param.active eq 'cart' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -140,9 +143,6 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
               <a href="${addMedicinePageUrl}" class="transition duration-200 ${param.active eq 'addmedicine' ? 'text-gray-900 opacity-100' : 'text-gray-700 opacity-70 hover:text-orange-500 hover:opacity-100'}">
                 Add Medicine
               </a>
-              <a href="${adminLoginPageUrl}" class="transition duration-200 ${param.active eq 'admin' ? 'text-gray-900 opacity-100' : 'text-gray-700 opacity-70 hover:text-orange-500 hover:opacity-100'}">
-                Admin Panel
-              </a>
               <a href="${logoutPageUrl}" class="whitespace-nowrap rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-ink shadow-sm transition hover:border-slate-300 hover:bg-slate-50 sm:px-5">
                 Logout
               </a>
@@ -160,11 +160,14 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
                 <a href="home.jsp" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                   Home
                 </a>
-                <a href="${loginPageUrl}" class="block rounded-lg px-2 py-1 opacity-70 transition duration-200 hover:text-teal hover:text-orange-500 hover:opacity-100">Login</a>
+                <a href="${searchPageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'search' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+                  Search Medicines
+                </a>
                 <a href="${pharmacySignupPageUrl}" class="block rounded-lg px-2 py-1 font-semibold text-orange-600 transition hover:text-orange-700">
                   For Pharmacies
                 </a>
-                <a href="${signupPageUrl}" class="mt-3 block rounded-full bg-ink px-4 py-2 text-center text-white">
+                <a href="${loginPageUrl}" class="block rounded-lg px-2 py-1 opacity-70 transition duration-200 hover:text-teal hover:text-orange-500 hover:opacity-100">Login</a>
+                <a href="${signupPageUrl}" class="mt-3 block rounded-full bg-gradient-to-r from-[#f97316] to-[#fb7185] px-4 py-2 text-center text-white">
                   Sign Up
                 </a>
               </c:when>
@@ -180,11 +183,11 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
                 </a>
               </c:when>
               <c:when test="${sessionScope.role eq 'USER'}">
+                <a href="home.jsp" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+                  Home
+                </a>
                 <a href="${searchPageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'search' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                   Search Medicines
-                </a>
-                <a href="${adminLoginPageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'admin' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
-                  Admin Panel
                 </a>
                 <a href="${cartPageUrl}" class="flex items-center justify-between rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'cart' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                   <span class="inline-flex items-center gap-2">
@@ -215,9 +218,6 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
                 </a>
                 <a href="${addMedicinePageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'addmedicine' ? 'text-gray-900 opacity-100' : 'text-gray-700 opacity-70 hover:text-orange-500 hover:opacity-100'}">
                   Add Medicine
-                </a>
-                <a href="${adminLoginPageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'admin' ? 'text-gray-900 opacity-100' : 'text-gray-700 opacity-70 hover:text-orange-500 hover:opacity-100'}">
-                  Admin Panel
                 </a>
                 <a href="${logoutPageUrl}" class="mt-3 block rounded-full border border-slate-200 px-4 py-2 text-center text-ink transition hover:bg-slate-50">
                   Logout

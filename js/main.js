@@ -16,7 +16,7 @@
     }
 
     const query = input ? input.value.trim() : "";
-    const searchUrl = document.body.dataset.searchUrl || "/search.jsp";
+    const searchUrl = document.body.dataset.searchUrl || "/search";
     const destination = query
       ? `${searchUrl}?query=${encodeURIComponent(query)}`
       : searchUrl;

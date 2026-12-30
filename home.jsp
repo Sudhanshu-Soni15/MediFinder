@@ -1,5 +1,81 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
+<%@ page import="com.medifinder.dao.MedicineDAO,java.util.ArrayList,java.util.List,java.util.Map"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
+<%!
+private Double parseHomepageCoordinate(Object rawValue, double min, double max) {
+  if (rawValue == null) {
+    return null;
+  }
+  final double parsed;
+  if (rawValue instanceof Number) {
+    parsed = ((Number) rawValue).doubleValue();
+  } else {
+    String text = String.valueOf(rawValue).trim();
+    if (text.isEmpty()) {
+      return null;
+    }
+    try {
+      parsed = Double.parseDouble(text);
+    } catch (NumberFormatException ignored) {
+      return null;
+    }
+  }
+  if (!Double.isFinite(parsed) || parsed < min || parsed > max) {
+    return null;
+  }
+  return Double.valueOf(parsed);
+}
+%>
+<%
+Object sessionEmailObj = session.getAttribute("userEmail");
+boolean isGuestHome = sessionEmailObj == null || String.valueOf(sessionEmailObj).trim().isEmpty();
+
+if (isGuestHome) {
+  List<Map<String, Object>> homepageCategories = new ArrayList<Map<String, Object>>();
+  List<Map<String, Object>> homepageGenericNames = new ArrayList<Map<String, Object>>();
+  List<Map<String, Object>> homepageBrands = new ArrayList<Map<String, Object>>();
+  List<Map<String, Object>> featuredPharmacies = new ArrayList<Map<String, Object>>();
+
+  Double guestLat = parseHomepageCoordinate(session.getAttribute("userLat"), -90.0, 90.0);
+  Double guestLon = parseHomepageCoordinate(session.getAttribute("userLon"), -180.0, 180.0);
+  if (guestLon == null) {
+    guestLon = parseHomepageCoordinate(session.getAttribute("userLng"), -180.0, 180.0);
+  }
+  boolean homepageLocationEnabled = guestLat != null && guestLon != null;
+  if (!homepageLocationEnabled) {
+    guestLat = null;
+    guestLon = null;
+  }
+
+  try {
+    MedicineDAO medicineDAO = new MedicineDAO();
+    Map<String, List<Map<String, Object>>> browseData = medicineDAO.getHomepageBrowseData();
+    if (browseData != null) {
+      if (browseData.get("categories") != null) {
+        homepageCategories = browseData.get("categories");
+      }
+      if (browseData.get("genericNames") != null) {
+        homepageGenericNames = browseData.get("genericNames");
+      }
+      if (browseData.get("brands") != null) {
+        homepageBrands = browseData.get("brands");
+      }
+    }
+    List<Map<String, Object>> loadedPharmacies = medicineDAO.getFeaturedPharmacies(guestLat, guestLon, 4);
+    if (loadedPharmacies != null) {
+      featuredPharmacies = loadedPharmacies;
+    }
+  } catch (Exception ex) {
+    application.log("Failed to prepare public homepage data.", ex);
+  }
+
+  request.setAttribute("homepageCategories", homepageCategories);
+  request.setAttribute("homepageGenericNames", homepageGenericNames);
+  request.setAttribute("homepageBrands", homepageBrands);
+  request.setAttribute("featuredPharmacies", featuredPharmacies);
+  request.setAttribute("homepageLocationEnabled", Boolean.valueOf(homepageLocationEnabled));
+}
+%>
 
 <!doctype html>
 <html lang="en">
@@ -112,6 +188,11 @@
         animation: none;
         opacity: 1;
       }
+
+      .section {
+        animation: none;
+        opacity: 1;
+      }
     }
 
     .section {
@@ -120,7 +201,7 @@
   </style>
 </head>
 
-<body class="text-ink" data-search-url="<c:url value='/search.jsp' />">
+<body class="text-ink" data-search-url="<c:url value='/search' />">
   <jsp:include page="/includes/navbar.jsp">
     <jsp:param name="active" value="home" />
   </jsp:include>
@@ -128,33 +209,7 @@
   <main>
     <c:choose>
       <c:when test="${empty sessionScope.userEmail}">
-        <jsp:include page="/includes/hero.jsp" />
-
-        <section class="px-4 py-6 sm:px-6 sm:py-8">
-          <div class="mx-auto max-w-6xl">
-            <div class="glass flex flex-col gap-5 rounded-3xl p-6 shadow-soft sm:p-8 lg:flex-row lg:items-center lg:justify-between">
-              <div class="max-w-2xl">
-                <p class="text-xs font-semibold uppercase tracking-[0.25em] text-teal">Pharmacy onboarding</p>
-                <h2 class="mt-3 text-2xl font-bold text-ink sm:text-3xl">Are you a pharmacy?</h2>
-                <p class="mt-3 text-sm text-slate-600 sm:text-base">
-                  Join MediFinder to publish medicine listings, manage stock visibility, and reach nearby customers from one dashboard.
-                </p>
-              </div>
-              <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <a href="pharmacy_signup.jsp" class="inline-flex items-center justify-center rounded-2xl border border-orange-200 bg-orange-50 px-6 py-3 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
-                  Register your pharmacy
-                </a>
-                <a href="admin_login.jsp" class="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white/80 px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-white">
-                  Admin Panel
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <jsp:include page="/includes/popular-medicines.jsp" />
-        <jsp:include page="/includes/features.jsp" />
-        <jsp:include page="/includes/cta.jsp" />
+        <jsp:include page="/includes/guest-home.jsp" />
       </c:when>
       <c:otherwise>
         <c:choose>
