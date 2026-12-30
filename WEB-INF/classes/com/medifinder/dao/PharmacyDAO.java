@@ -1,6 +1,7 @@
 package com.medifinder.dao;
 
 import com.medifinder.util.DBConnection;
+import com.medifinder.util.PasswordUtil;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -13,6 +14,9 @@ public class PharmacyDAO {
     // Returns null if email already exists, else returns pharmacy name
     public String registerPharmacy(String name, String address, String phone,
                                     String email, String password, double latitude, double longitude) {
+        if (password == null || password.isEmpty()) {
+            throw new IllegalArgumentException("Password must not be empty.");
+        }
         String checkSql = "SELECT pharmacy_id FROM pharmacies WHERE email = ?";
         String insertSql = "INSERT INTO pharmacies (name, address, phone, email, password, latitude, longitude) VALUES (?, ?, ?, ?, ?, ?, ?)";
 
@@ -25,12 +29,14 @@ public class PharmacyDAO {
                 }
             }
 
+            String hashedPassword = PasswordUtil.hashPassword(password);
+
             try (PreparedStatement insert = conn.prepareStatement(insertSql)) {
                 insert.setString(1, name);
                 insert.setString(2, address);
                 insert.setString(3, phone);
                 insert.setString(4, email);
-                insert.setString(5, password);
+                insert.setString(5, hashedPassword);
                 insert.setDouble(6, latitude);
                 insert.setDouble(7, longitude);
                 insert.executeUpdate();
@@ -45,15 +51,42 @@ public class PharmacyDAO {
 
     // Returns pharmacy name if credentials match, null if not found
     public String[] loginPharmacy(String email, String password) {
-        String sql = "SELECT name FROM pharmacies WHERE email = ? AND password = ?";
+        if (email == null || email.isEmpty() || password == null || password.isEmpty()) {
+            return null;
+        }
+
+        String sql = "SELECT pharmacy_id, name, password FROM pharmacies WHERE email = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
 
             ps.setString(1, email);
-            ps.setString(2, password);
 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
+                    int pharmacyId = rs.getInt("pharmacy_id");
+                    String storedPassword = rs.getString("password");
+                    if (storedPassword == null || storedPassword.isEmpty()) {
+                        return null;
+                    }
+
+                    final boolean authenticated;
+                    final boolean shouldUpgradeHash;
+                    if (PasswordUtil.hasEncodedPrefix(storedPassword)) {
+                        authenticated = PasswordUtil.verifyPassword(password, storedPassword);
+                        shouldUpgradeHash = authenticated && PasswordUtil.needsRehash(storedPassword);
+                    } else {
+                        authenticated = PasswordUtil.verifyLegacyPlaintext(password, storedPassword);
+                        shouldUpgradeHash = authenticated;
+                    }
+
+                    if (!authenticated) {
+                        return null;
+                    }
+
+                    if (shouldUpgradeHash) {
+                        upgradePharmacyPasswordHash(conn, pharmacyId, storedPassword, PasswordUtil.hashPassword(password));
+                    }
+
                     return new String[]{ rs.getString("name"), "PHARMACY" };
                 }
             }
@@ -61,6 +94,18 @@ public class PharmacyDAO {
             throw new IllegalStateException("Failed to login pharmacy.", e);
         }
         return null;
+    }
+
+    private void upgradePharmacyPasswordHash(Connection conn, int pharmacyId, String oldStoredPassword, String newHash) {
+        String updateSql = "UPDATE pharmacies SET password = ? WHERE pharmacy_id = ? AND password = ?";
+        try (PreparedStatement update = conn.prepareStatement(updateSql)) {
+            update.setString(1, newHash);
+            update.setInt(2, pharmacyId);
+            update.setString(3, oldStoredPassword);
+            update.executeUpdate();
+        } catch (SQLException ignored) {
+            // Do not block a verified login; the one-time migration CLI can retry safely.
+        }
     }
 
     public List<Map<String, String>> getAllPharmacies() {

@@ -1,6 +1,7 @@
 package com.medifinder.dao;
 
 import com.medifinder.util.DBConnection;
+import com.medifinder.util.PasswordUtil;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -13,12 +14,15 @@ public class UserDAO {
 
     // Returns null if email already exists, else returns the new user's name
     public String registerUser(String name, String email, String phone, String password) {
+        if (password == null || password.isEmpty()) {
+            throw new IllegalArgumentException("Password must not be empty.");
+        }
         String checkSql = "SELECT user_id FROM users WHERE email = ?";
         String insertSql = "INSERT INTO users (name, email, phone, password, role) VALUES (?, ?, ?, ?, 'USER')";
 
         try (Connection conn = DBConnection.getConnection()) {
 
-            // Check duplicate email
+            // Check duplicate email before running PBKDF2
             try (PreparedStatement check = conn.prepareStatement(checkSql)) {
                 check.setString(1, email);
                 try (ResultSet rs = check.executeQuery()) {
@@ -26,12 +30,14 @@ public class UserDAO {
                 }
             }
 
-            // Insert new user
+            String hashedPassword = PasswordUtil.hashPassword(password);
+
+            // Insert new user with salted PBKDF2 hash
             try (PreparedStatement insert = conn.prepareStatement(insertSql)) {
                 insert.setString(1, name);
                 insert.setString(2, email);
                 insert.setString(3, phone);
-                insert.setString(4, password); // hash in production!
+                insert.setString(4, hashedPassword);
                 insert.executeUpdate();
             }
 
@@ -44,6 +50,10 @@ public class UserDAO {
 
     // Returns name/role/user_id if credentials match, null if not found.
     public String[] loginUser(String email, String password) {
+        if (email == null || email.isEmpty() || password == null || password.isEmpty()) {
+            return null;
+        }
+
         String sql = "SELECT user_id, name, role, password, auth_provider FROM users WHERE email = ?";
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
@@ -57,20 +67,54 @@ public class UserDAO {
                         throw new IllegalArgumentException(GOOGLE_LOGIN_REQUIRED_MESSAGE);
                     }
 
+                    int userId = rs.getInt("user_id");
                     String storedPassword = rs.getString("password");
-                    if (storedPassword != null && storedPassword.equals(password)) {
-                        return new String[]{
-                                rs.getString("name"),
-                                rs.getString("role"),
-                                String.valueOf(rs.getInt("user_id"))
-                        };
+                    if (storedPassword == null || storedPassword.isEmpty()) {
+                        return null;
                     }
+
+                    final boolean authenticated;
+                    final boolean shouldUpgradeHash;
+                    if (PasswordUtil.hasEncodedPrefix(storedPassword)) {
+                        authenticated = PasswordUtil.verifyPassword(password, storedPassword);
+                        shouldUpgradeHash = authenticated && PasswordUtil.needsRehash(storedPassword);
+                    } else {
+                        authenticated = PasswordUtil.verifyLegacyPlaintext(password, storedPassword);
+                        shouldUpgradeHash = authenticated;
+                    }
+
+                    if (!authenticated) {
+                        return null;
+                    }
+
+                    if (shouldUpgradeHash) {
+                        upgradeUserPasswordHash(conn, userId, storedPassword, PasswordUtil.hashPassword(password));
+                    }
+
+                    return new String[]{
+                            rs.getString("name"),
+                            rs.getString("role"),
+                            String.valueOf(userId)
+                    };
                 }
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to login user.", e);
         }
         return null;
+    }
+
+    private void upgradeUserPasswordHash(Connection conn, int userId, String oldStoredPassword, String newHash) {
+        String updateSql = "UPDATE users SET password = ? WHERE user_id = ? AND password = ? "
+                + "AND LOWER(TRIM(COALESCE(auth_provider, ''))) <> 'google'";
+        try (PreparedStatement update = conn.prepareStatement(updateSql)) {
+            update.setString(1, newHash);
+            update.setInt(2, userId);
+            update.setString(3, oldStoredPassword);
+            update.executeUpdate();
+        } catch (SQLException ignored) {
+            // Do not block a verified login; the one-time migration CLI can retry safely.
+        }
     }
 
  public void updateLocation(String email, double latitude, double longitude) {
