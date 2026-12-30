@@ -117,8 +117,6 @@ if (medicines == null) {
               <div class="relative flex-1">
                 <input id="searchInput" type="text" name="query" value="${searchQuery}" placeholder="Search medicine (e.g. Paracetamol 500mg)" class="w-full rounded-full border border-slate-200 bg-white py-3 pl-12 pr-4 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal/50" />
               </div>
-              <input type="hidden" id="searchUserLat" name="userLat" value="${sessionScope.userLat}" />
-              <input type="hidden" id="searchUserLon" name="userLon" value="${sessionScope.userLon}" />
               <input type="hidden" name="sort" value="${selectedSort}" />
               <input type="hidden" name="distance" value="${selectedDistance}" />
               <input type="hidden" name="rating" value="${selectedRating}" />
@@ -138,8 +136,6 @@ if (medicines == null) {
         <div class="rounded-2xl bg-white/80 p-4 shadow-soft sm:p-6">
           <form id="filtersForm" action="search" method="get">
             <input type="hidden" name="query" value="${searchQuery}" />
-            <input type="hidden" id="filtersUserLat" name="userLat" value="${sessionScope.userLat}" />
-            <input type="hidden" id="filtersUserLon" name="userLon" value="${sessionScope.userLon}" />
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div data-select-card data-select-target="sortPriceSelect" tabindex="0" role="button" aria-haspopup="listbox" aria-label="Sort medicines by price" class="flex cursor-pointer items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium shadow-sm transition hover:shadow-md focus:outline-none focus:ring-2 focus:ring-teal/40 ${hasPriceFilter ? 'border-orange-200 bg-orange-50 text-orange-700' : 'border-transparent bg-white text-slate-600'}">
                 <span class="flex items-center gap-2">
@@ -196,6 +192,48 @@ if (medicines == null) {
               </div>
             </div>
           </form>
+
+          <c:if test="${(empty sessionScope.userEmail and empty sessionScope.role) or sessionScope.role eq 'USER'}">
+            <c:set var="hasSessionLocation" value="${not empty sessionScope.userLat and (not empty sessionScope.userLon or not empty sessionScope.userLng)}" />
+            <div id="locationControl" data-location-set="${hasSessionLocation}" class="mt-4 flex flex-col gap-3 rounded-xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${hasSessionLocation ? 'border-emerald-200 bg-emerald-50/70' : 'border-orange-100 bg-orange-50/60'}">
+              <div class="flex min-w-0 items-start gap-3 sm:items-center">
+                <span id="locationIconWrap" class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full sm:mt-0 ${hasSessionLocation ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-orange-500 shadow-sm'}" aria-hidden="true">
+                  <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11z" />
+                    <circle cx="12" cy="10" r="2.5" />
+                  </svg>
+                </span>
+                <div class="min-w-0 text-sm">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span id="locationStatusLabel" class="font-semibold ${hasSessionLocation ? 'text-emerald-800' : 'text-ink'}">
+                      <c:choose>
+                        <c:when test="${hasSessionLocation}">Location enabled</c:when>
+                        <c:otherwise>Location not set</c:otherwise>
+                      </c:choose>
+                    </span>
+                  </div>
+                  <p id="locationStatusMessage" aria-live="polite" class="mt-0.5 text-xs sm:text-sm ${hasSessionLocation ? 'text-emerald-700' : 'text-slate-600'}">
+                    <c:choose>
+                      <c:when test="${hasSessionLocation}">Pharmacy distances reflect your saved location.</c:when>
+                      <c:otherwise>Share your location to see pharmacy distances.</c:otherwise>
+                    </c:choose>
+                  </p>
+                </div>
+              </div>
+              <button id="useLocationBtn" type="button" class="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto ${hasSessionLocation ? 'border border-orange-200 bg-white text-orange-600 hover:border-orange-300 hover:bg-orange-50' : 'bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-sm hover:scale-[1.02] hover:shadow-md'}">
+                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3" />
+                  <path stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                </svg>
+                <span id="useLocationBtnLabel">
+                  <c:choose>
+                    <c:when test="${hasSessionLocation}">Update Location</c:when>
+                    <c:otherwise>Use My Location</c:otherwise>
+                  </c:choose>
+                </span>
+              </button>
+            </div>
+          </c:if>
         </div>
       </section>
 
@@ -221,8 +259,6 @@ if (medicines == null) {
               <c:url var="detailUrl" value="/MedicineDetailsServlet">
                 <c:param name="id" value="${med.id}" />
                 <c:param name="pharmacyEmail" value="${med.pharmacyEmail}" />
-                <c:param name="userLat" value="${sessionScope.userLat}" />
-                <c:param name="userLon" value="${sessionScope.userLon}" />
               </c:url>
 
               <article class="result-card flex flex-col gap-4 rounded-xl border border-slate-100 bg-white p-5 shadow-soft transition duration-200 hover:-translate-y-1 hover:shadow-xl">
@@ -287,102 +323,212 @@ if (medicines == null) {
 
   <script>
     (function () {
-      var locationReady = false;
-      var locationRequest = null;
       var locationUrl = "<c:url value='/set-location' />";
+      var searchRouteUrl = "<c:url value='/search' />";
 
-      function getLocationInputs(name) {
-        return document.querySelectorAll("input[name='" + name + "']");
-      }
+      function buildReloadUrl() {
+        var params = new URLSearchParams();
+        var searchInput = document.getElementById("searchInput");
+        var sortSelect = document.getElementById("sortPriceSelect");
+        var distanceSelect = document.getElementById("distanceSelect");
+        var ratingSelect = document.getElementById("ratingSelect");
+        var availabilityInput = document.querySelector("#filtersForm input[name='availability']");
 
-      function hasStoredLocation() {
-        var latInput = document.querySelector("#searchForm input[name='userLat']");
-        var lonInput = document.querySelector("#searchForm input[name='userLon']");
-        return !!(latInput && lonInput && latInput.value && lonInput.value);
-      }
-
-      function updateLocationInputs(lat, lon) {
-        getLocationInputs("userLat").forEach(function (input) {
-          input.value = lat;
-        });
-        getLocationInputs("userLon").forEach(function (input) {
-          input.value = lon;
-        });
-      }
-
-      function persistLocation(lat, lon) {
-        return fetch(locationUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
-          },
-          body: "lat=" + encodeURIComponent(lat) + "&lng=" + encodeURIComponent(lon),
-        }).catch(function () {
-          return null;
-        });
-      }
-
-      function ensureLocation() {
-        if (locationReady) {
-          return Promise.resolve();
+        var query = searchInput ? searchInput.value.trim() : "";
+        if (query) {
+          params.set("query", query);
+        }
+        if (sortSelect && sortSelect.value) {
+          params.set("sort", sortSelect.value);
+        }
+        if (distanceSelect && distanceSelect.value) {
+          params.set("distance", distanceSelect.value);
+        }
+        if (ratingSelect && ratingSelect.value) {
+          params.set("rating", ratingSelect.value);
+        }
+        if (availabilityInput && availabilityInput.checked) {
+          params.set("availability", "on");
         }
 
-        if (locationRequest) {
-          return locationRequest;
-        }
-
-        locationRequest = new Promise(function (resolve) {
-          if (!navigator.geolocation) {
-            resolve();
-            return;
-          }
-
-          navigator.geolocation.getCurrentPosition(function (pos) {
-            var lat = pos.coords.latitude;
-            var lon = pos.coords.longitude;
-
-            updateLocationInputs(lat, lon);
-            persistLocation(lat, lon).finally(function () {
-              locationReady = true;
-              resolve();
-            });
-          }, function () {
-            resolve();
-          });
-        }).finally(function () {
-          locationRequest = null;
-        });
-
-        return locationRequest;
+        var qs = params.toString();
+        return qs ? (searchRouteUrl + "?" + qs) : searchRouteUrl;
       }
 
-      function interceptSubmit(form) {
-        if (!form) {
+      function setButtonBusy(button, labelEl, busy, idleText) {
+        if (button) {
+          button.disabled = busy;
+        }
+        if (labelEl) {
+          labelEl.textContent = busy ? "Getting location..." : idleText;
+        }
+      }
+
+      function showStatus(control, iconWrap, labelEl, messageEl, state, labelText, messageText) {
+        if (labelEl) {
+          labelEl.textContent = labelText;
+        }
+        if (messageEl) {
+          messageEl.textContent = messageText;
+        }
+
+        if (!control) {
           return;
         }
 
-        form.addEventListener("submit", function (event) {
-          if (locationReady) {
+        control.classList.remove(
+          "border-orange-100", "bg-orange-50/60",
+          "border-emerald-200", "bg-emerald-50/70",
+          "border-red-200", "bg-red-50/70"
+        );
+        if (labelEl) {
+          labelEl.classList.remove("text-ink", "text-emerald-800", "text-red-700");
+        }
+        if (messageEl) {
+          messageEl.classList.remove("text-slate-600", "text-emerald-700", "text-red-600");
+        }
+        if (iconWrap) {
+          iconWrap.classList.remove(
+            "bg-white", "text-orange-500", "shadow-sm",
+            "bg-emerald-100", "text-emerald-700",
+            "bg-red-100", "text-red-600"
+          );
+        }
+
+        if (state === "success") {
+          control.classList.add("border-emerald-200", "bg-emerald-50/70");
+          if (labelEl) labelEl.classList.add("text-emerald-800");
+          if (messageEl) messageEl.classList.add("text-emerald-700");
+          if (iconWrap) iconWrap.classList.add("bg-emerald-100", "text-emerald-700");
+        } else if (state === "error") {
+          control.classList.add("border-red-200", "bg-red-50/70");
+          if (labelEl) labelEl.classList.add("text-red-700");
+          if (messageEl) messageEl.classList.add("text-red-600");
+          if (iconWrap) iconWrap.classList.add("bg-red-100", "text-red-600");
+        } else {
+          control.classList.add("border-orange-100", "bg-orange-50/60");
+          if (labelEl) labelEl.classList.add("text-ink");
+          if (messageEl) messageEl.classList.add("text-slate-600");
+          if (iconWrap) iconWrap.classList.add("bg-white", "text-orange-500", "shadow-sm");
+        }
+      }
+
+      function initLocationControl() {
+        var control = document.getElementById("locationControl");
+        var button = document.getElementById("useLocationBtn");
+        var btnLabel = document.getElementById("useLocationBtnLabel");
+        var iconWrap = document.getElementById("locationIconWrap");
+        var statusLabel = document.getElementById("locationStatusLabel");
+        var statusMessage = document.getElementById("locationStatusMessage");
+
+        if (!control || !button) {
+          return;
+        }
+
+        var alreadyEnabled = control.getAttribute("data-location-set") === "true";
+        var idleButtonText = alreadyEnabled ? "Update Location" : "Use My Location";
+        var fallbackLabel = alreadyEnabled ? "Location enabled" : "Location not set";
+
+        button.addEventListener("click", function () {
+          if (!navigator.geolocation) {
+            showStatus(
+              control, iconWrap, statusLabel, statusMessage,
+              "error",
+              fallbackLabel,
+              "Geolocation is not supported by your browser. You can continue searching medicines normally."
+            );
             return;
           }
 
-          event.preventDefault();
-          ensureLocation().finally(function () {
-            form.submit();
-          });
+          setButtonBusy(button, btnLabel, true, idleButtonText);
+          showStatus(
+            control, iconWrap, statusLabel, statusMessage,
+            alreadyEnabled ? "success" : "idle",
+            fallbackLabel,
+            "Requesting browser location permission..."
+          );
+
+          navigator.geolocation.getCurrentPosition(
+            function (position) {
+              var lat = position.coords.latitude;
+              var lng = position.coords.longitude;
+
+              fetch(locationUrl, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+                },
+                body: "lat=" + encodeURIComponent(lat) + "&lng=" + encodeURIComponent(lng),
+              })
+                .then(function (response) {
+                  if (!response.ok) {
+                    throw new Error("http_error");
+                  }
+                  return response.json();
+                })
+                .then(function (data) {
+                  if (!data || data.status !== "ok") {
+                    throw new Error("invalid_response");
+                  }
+
+                  control.setAttribute("data-location-set", "true");
+                  showStatus(
+                    control, iconWrap, statusLabel, statusMessage,
+                    "success",
+                    "Location enabled",
+                    "Location saved. Reloading results with pharmacy distances..."
+                  );
+                  if (btnLabel) {
+                    btnLabel.textContent = "Location enabled";
+                  }
+
+                  window.setTimeout(function () {
+                    window.location.assign(buildReloadUrl());
+                  }, 350);
+                })
+                .catch(function () {
+                  setButtonBusy(button, btnLabel, false, idleButtonText);
+                  showStatus(
+                    control, iconWrap, statusLabel, statusMessage,
+                    "error",
+                    fallbackLabel,
+                    alreadyEnabled
+                      ? "Unable to update your location right now. Keeping your previously saved location."
+                      : "Unable to save your location right now. Distances remain N/A until location is saved."
+                  );
+                });
+            },
+            function (error) {
+              setButtonBusy(button, btnLabel, false, idleButtonText);
+              var message = "Unable to retrieve your location. You can continue searching medicines normally.";
+              if (error && error.code === 1) {
+                message = "Location permission was denied. Allow location access in your browser settings to see pharmacy distances.";
+              } else if (error && error.code === 2) {
+                message = "Your location is currently unavailable. Please try again later; search still works normally.";
+              } else if (error && error.code === 3) {
+                message = "Location request timed out. Please try again; search still works normally.";
+              }
+
+              showStatus(
+                control, iconWrap, statusLabel, statusMessage,
+                "error",
+                fallbackLabel,
+                message
+              );
+            },
+            {
+              enableHighAccuracy: false,
+              timeout: 10000,
+              maximumAge: 300000,
+            }
+          );
         });
       }
 
-      function initLocationForms() {
-        locationReady = hasStoredLocation();
-        interceptSubmit(document.getElementById("searchForm"));
-        interceptSubmit(document.getElementById("filtersForm"));
-      }
-
       if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", initLocationForms);
+        document.addEventListener("DOMContentLoaded", initLocationControl);
       } else {
-        initLocationForms();
+        initLocationControl();
       }
     })();
   </script>
