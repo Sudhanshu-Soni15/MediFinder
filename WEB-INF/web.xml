@@ -52,6 +52,11 @@
     </servlet>
 
     <servlet>
+        <servlet-name>AdminPharmacyPasswordResetServlet</servlet-name>
+        <servlet-class>com.medifinder.servlet.AdminPharmacyPasswordResetServlet</servlet-class>
+    </servlet>
+
+    <servlet>
         <servlet-name>AdminMedicineCatalogServlet</servlet-name>
         <servlet-class>com.medifinder.servlet.AdminMedicineCatalogServlet</servlet-class>
         <multipart-config>
@@ -94,6 +99,11 @@
     <servlet-mapping>
         <servlet-name>AdminDashboardServlet</servlet-name>
         <url-pattern>/admin/dashboard</url-pattern>
+    </servlet-mapping>
+
+    <servlet-mapping>
+        <servlet-name>AdminPharmacyPasswordResetServlet</servlet-name>
+        <url-pattern>/admin/pharmacy-password-reset</url-pattern>
     </servlet-mapping>
 
     <servlet-mapping>

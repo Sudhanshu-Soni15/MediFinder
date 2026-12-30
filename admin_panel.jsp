@@ -9,6 +9,7 @@
 %>
 <c:url var="adminPanelActionUrl" value="/admin/dashboard" />
 <c:url var="medicineCatalogueUrl" value="/admin/catalogue" />
+<c:url var="resetPharmacyPasswordUrl" value="/admin/pharmacy-password-reset" />
 <!doctype html>
 <html lang="en">
 <head>
@@ -222,15 +223,24 @@
                             <span class="rounded-full bg-slate-100 px-3 py-1 mono">Lng: <c:out value="${p.longitude}" /></span>
                           </div>
                         </div>
-                        <button type="button" data-delete-type="Pharmacy" data-delete-param="deletePharmacyId" data-delete-id="<c:out value='${p.pharmacy_id}' />" data-delete-name="<c:out value='${p.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
-                          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                            <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                          </svg>
-                          Delete Pharmacy
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2 self-start sm:shrink-0">
+                          <button type="button" data-reset-pharmacy-id="<c:out value='${p.pharmacy_id}' />" data-reset-pharmacy-name="<c:out value='${p.name}' />" onclick="openResetPasswordModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-700 transition hover:border-orange-300 hover:bg-orange-100">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <circle cx="8" cy="12" r="4" stroke="currentColor" stroke-width="1.8" />
+                              <path d="M12 12h9M18 12v3M21 12v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                            </svg>
+                            Reset Password
+                          </button>
+                          <button type="button" data-delete-type="Pharmacy" data-delete-param="deletePharmacyId" data-delete-id="<c:out value='${p.pharmacy_id}' />" data-delete-name="<c:out value='${p.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                              <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                              <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                            </svg>
+                            Delete Pharmacy
+                          </button>
+                        </div>
                       </div>
 
                       <c:set var="pEmail" value="${p.email}" />
@@ -456,6 +466,259 @@
       });
       overlay.addEventListener("click", closeDeleteModal);
       cancelButton.addEventListener("click", closeDeleteModal);
+    })();
+  </script>
+
+  <!-- Pharmacy password reset confirmation + one-time temporary password modal -->
+  <div id="resetPasswordModal" class="fixed inset-0 z-50 flex items-center justify-center px-4 py-6 transition-opacity duration-200 ease-out modal-hidden" aria-hidden="true">
+    <div id="resetPasswordOverlay" class="absolute inset-0 bg-slate-950/55 backdrop-blur-sm"></div>
+    <div id="resetPasswordCard" class="glass relative z-10 w-full max-w-md rounded-3xl p-6 shadow-soft transition duration-200 ease-out modal-card-hidden sm:p-7" role="dialog" aria-modal="true" aria-labelledby="resetPasswordTitle">
+      <div id="resetPasswordConfirmView">
+        <div class="flex items-start gap-4">
+          <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-100 to-pink-100 text-orange-600 shadow-sm">
+            <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="8" cy="12" r="4" stroke="currentColor" stroke-width="1.8" />
+              <path d="M12 12h9M18 12v3M21 12v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-semibold uppercase tracking-[0.24em] text-orange-600">Confirm Reset</p>
+            <h3 id="resetPasswordTitle" class="mt-2 text-2xl font-bold text-ink">Reset Pharmacy Password</h3>
+            <p class="mt-2 text-sm leading-6 text-slate-600">
+              Generate a new one-time temporary password for this pharmacy?
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-5 rounded-2xl border border-orange-100 bg-orange-50/80 px-4 py-3">
+          <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Selected Pharmacy</p>
+          <p id="resetPasswordPharmacyName" class="mt-2 break-words text-sm font-semibold text-ink">Pharmacy</p>
+          <p class="mt-3 text-sm text-red-600">The existing password will immediately stop working.</p>
+        </div>
+
+        <p id="resetPasswordError" class="mt-4 hidden rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700" role="alert"></p>
+
+        <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button id="resetPasswordCancel" type="button" class="inline-flex items-center justify-center rounded-2xl border border-slate-200 bg-white/85 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-white">
+            Cancel
+          </button>
+          <button id="resetPasswordConfirm" type="button" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-60">
+            Confirm Reset
+          </button>
+        </div>
+      </div>
+
+      <div id="resetPasswordResultView" class="hidden">
+        <p class="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-700">Password Reset</p>
+        <h3 class="mt-2 text-2xl font-bold text-ink">Temporary Password</h3>
+        <p class="mt-2 text-sm text-slate-600">
+          Generated for <span id="resetResultPharmacyName" class="font-semibold text-ink">Pharmacy</span>.
+        </p>
+
+        <div class="mt-5 flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+          <span id="resetTempPasswordValue" class="mono select-all break-all text-base font-bold text-ink"></span>
+          <button id="resetPasswordCopyBtn" type="button" class="shrink-0 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 transition hover:border-orange-300 hover:bg-orange-100">
+            Copy
+          </button>
+        </div>
+        <p id="resetCopyStatus" class="sr-only" aria-live="polite"></p>
+
+        <p class="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+          This password is displayed only once and will not be shown again after you close this dialog or refresh the page. Share it only with the verified pharmacy owner.
+        </p>
+
+        <div class="mt-6 flex justify-end">
+          <button id="resetPasswordDone" type="button" class="inline-flex items-center justify-center rounded-2xl bg-gradient-to-r from-orange-500 to-pink-500 px-6 py-3 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.01] hover:shadow-xl">
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const resetUrl = "<c:out value='${resetPharmacyPasswordUrl}' />";
+      const csrfToken = "<c:out value='${adminDashboardCsrfToken}' />";
+      const modal = document.getElementById("resetPasswordModal");
+      const overlay = document.getElementById("resetPasswordOverlay");
+      const card = document.getElementById("resetPasswordCard");
+      const confirmView = document.getElementById("resetPasswordConfirmView");
+      const resultView = document.getElementById("resetPasswordResultView");
+      const pharmacyNameEl = document.getElementById("resetPasswordPharmacyName");
+      const resultPharmacyNameEl = document.getElementById("resetResultPharmacyName");
+      const errorEl = document.getElementById("resetPasswordError");
+      const cancelBtn = document.getElementById("resetPasswordCancel");
+      const confirmBtn = document.getElementById("resetPasswordConfirm");
+      const tempPasswordEl = document.getElementById("resetTempPasswordValue");
+      const copyBtn = document.getElementById("resetPasswordCopyBtn");
+      const copyStatusEl = document.getElementById("resetCopyStatus");
+      const doneBtn = document.getElementById("resetPasswordDone");
+      let activePharmacyId = "";
+      let submitting = false;
+      let previousActiveElement = null;
+
+      function clearSensitiveState() {
+        tempPasswordEl.textContent = "";
+        copyBtn.textContent = "Copy";
+        if (copyStatusEl) {
+          copyStatusEl.textContent = "";
+        }
+      }
+
+      function closeModal() {
+        clearSensitiveState();
+        activePharmacyId = "";
+        submitting = false;
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Confirm Reset";
+        errorEl.classList.add("hidden");
+        errorEl.textContent = "";
+        modal.classList.remove("modal-visible");
+        modal.classList.add("modal-hidden");
+        card.classList.remove("modal-card-visible");
+        card.classList.add("modal-card-hidden");
+        modal.setAttribute("aria-hidden", "true");
+        document.body.classList.remove("overflow-hidden");
+        document.removeEventListener("keydown", handleKeydown);
+        if (previousActiveElement && typeof previousActiveElement.focus === "function") {
+          previousActiveElement.focus();
+        }
+      }
+
+      function handleKeydown(event) {
+        if (event.key === "Escape") {
+          closeModal();
+        }
+      }
+
+      function showError(message) {
+        errorEl.textContent = message;
+        errorEl.classList.remove("hidden");
+      }
+
+      window.openResetPasswordModalFromTrigger = function (trigger) {
+        const pharmacyId = (trigger.getAttribute("data-reset-pharmacy-id") || "").trim();
+        const pharmacyName = (trigger.getAttribute("data-reset-pharmacy-name") || "Pharmacy").trim();
+        if (!pharmacyId) {
+          return;
+        }
+        clearSensitiveState();
+        previousActiveElement = document.activeElement;
+        activePharmacyId = pharmacyId;
+        pharmacyNameEl.textContent = pharmacyName;
+        resultPharmacyNameEl.textContent = pharmacyName;
+        confirmView.classList.remove("hidden");
+        resultView.classList.add("hidden");
+        errorEl.classList.add("hidden");
+        errorEl.textContent = "";
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Confirm Reset";
+        submitting = false;
+
+        modal.classList.remove("modal-hidden");
+        modal.classList.add("modal-visible");
+        card.classList.remove("modal-card-hidden");
+        card.classList.add("modal-card-visible");
+        modal.setAttribute("aria-hidden", "false");
+        document.body.classList.add("overflow-hidden");
+        document.addEventListener("keydown", handleKeydown);
+        window.setTimeout(function () {
+          cancelBtn.focus();
+        }, 20);
+      };
+
+      confirmBtn.addEventListener("click", function () {
+        if (submitting || !activePharmacyId) {
+          return;
+        }
+        submitting = true;
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = "Resetting...";
+        errorEl.classList.add("hidden");
+
+        fetch(resetUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          },
+          cache: "no-store",
+          body: "pharmacyId=" + encodeURIComponent(activePharmacyId) + "&_csrf=" + encodeURIComponent(csrfToken),
+        })
+          .then(function (response) {
+            return response.json().then(function (data) {
+              return { ok: response.ok, data: data };
+            });
+          })
+          .then(function (result) {
+            if (!result.ok || !result.data || !result.data.success || !result.data.temporaryPassword) {
+              const msg = (result.data && result.data.message)
+                ? result.data.message
+                : "Unable to reset password. Existing password was not changed.";
+              throw new Error(msg);
+            }
+            resultPharmacyNameEl.textContent = result.data.pharmacyName || pharmacyNameEl.textContent;
+            tempPasswordEl.textContent = result.data.temporaryPassword;
+            confirmView.classList.add("hidden");
+            resultView.classList.remove("hidden");
+            submitting = false;
+            window.setTimeout(function () {
+              copyBtn.focus();
+            }, 20);
+          })
+          .catch(function (err) {
+            submitting = false;
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = "Confirm Reset";
+            showError(err && err.message ? err.message : "Unable to reset password. Existing password was not changed.");
+          });
+      });
+
+      function fallbackCopy(value) {
+        const area = document.createElement("textarea");
+        area.value = value;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        try {
+          return document.execCommand("copy");
+        } catch (err) {
+          return false;
+        } finally {
+          document.body.removeChild(area);
+        }
+      }
+
+      copyBtn.addEventListener("click", function () {
+        const value = tempPasswordEl.textContent || "";
+        if (!value) {
+          return;
+        }
+        function handleCopy(ok) {
+          copyBtn.textContent = ok ? "Copied" : "Failed";
+          if (copyStatusEl) {
+            copyStatusEl.textContent = ok ? "Temporary password copied." : "Copy failed.";
+          }
+          window.setTimeout(function () {
+            copyBtn.textContent = "Copy";
+          }, 1400);
+        }
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(value).then(function () {
+            handleCopy(true);
+          }).catch(function () {
+            handleCopy(fallbackCopy(value));
+          });
+        } else {
+          handleCopy(fallbackCopy(value));
+        }
+      });
+
+      overlay.addEventListener("click", closeModal);
+      cancelBtn.addEventListener("click", closeModal);
+      doneBtn.addEventListener("click", closeModal);
     })();
   </script>
 </body>

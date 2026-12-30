@@ -1,6 +1,7 @@
 package com.medifinder.util;
 
 import java.io.Console;
+import java.security.SecureRandom;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -17,6 +18,15 @@ import java.util.Arrays;
 public final class PharmacyPasswordReset {
 
     private static final int MIN_PASSWORD_LENGTH = 8;
+    private static final int TEMP_PASSWORD_LENGTH = 16;
+    private static final char[] UPPER_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ".toCharArray();
+    private static final char[] LOWER_CHARS = "abcdefghijkmnopqrstuvwxyz".toCharArray();
+    private static final char[] DIGIT_CHARS = "23456789".toCharArray();
+    private static final char[] SYMBOL_CHARS = "@#$%&*!?".toCharArray();
+    private static final char[] ALL_CHARS = (
+            new String(UPPER_CHARS) + new String(LOWER_CHARS)
+                    + new String(DIGIT_CHARS) + new String(SYMBOL_CHARS)).toCharArray();
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private PharmacyPasswordReset() {
     }
@@ -156,6 +166,92 @@ public final class PharmacyPasswordReset {
         }
     }
 
+    /** Generates a cryptographically random 16-character password meeting pharmacy password rules. */
+    public static char[] generateTemporaryPassword() {
+        char[] password = new char[TEMP_PASSWORD_LENGTH];
+        synchronized (SECURE_RANDOM) {
+            password[0] = UPPER_CHARS[SECURE_RANDOM.nextInt(UPPER_CHARS.length)];
+            password[1] = LOWER_CHARS[SECURE_RANDOM.nextInt(LOWER_CHARS.length)];
+            password[2] = DIGIT_CHARS[SECURE_RANDOM.nextInt(DIGIT_CHARS.length)];
+            password[3] = SYMBOL_CHARS[SECURE_RANDOM.nextInt(SYMBOL_CHARS.length)];
+            for (int i = 4; i < password.length; i++) {
+                password[i] = ALL_CHARS[SECURE_RANDOM.nextInt(ALL_CHARS.length)];
+            }
+            // Fisher-Yates shuffle so required character classes are not fixed in positions 0..3.
+            for (int i = password.length - 1; i > 0; i--) {
+                int j = SECURE_RANDOM.nextInt(i + 1);
+                char swap = password[i];
+                password[i] = password[j];
+                password[j] = swap;
+            }
+        }
+        return password;
+    }
+
+    /** Resets a single pharmacy password by ID inside a transaction and clears the password char array. */
+    public static ResetResult resetPasswordById(Connection conn, int pharmacyId, char[] newPassword)
+            throws SQLException {
+        try {
+            if (pharmacyId <= 0) {
+                return ResetResult.failure("A valid pharmacy ID is required.");
+            }
+            if (!isValidPassword(newPassword)) {
+                return ResetResult.failure(
+                        "Password must contain at least 8 characters, one uppercase letter, one lowercase letter, and one number.");
+            }
+
+            boolean previousAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                String pharmacyName;
+                String selectSql = "SELECT name FROM public.pharmacies WHERE pharmacy_id = ? FOR UPDATE";
+                try (PreparedStatement select = conn.prepareStatement(selectSql)) {
+                    select.setInt(1, pharmacyId);
+                    try (ResultSet rs = select.executeQuery()) {
+                        if (!rs.next()) {
+                            conn.rollback();
+                            return ResetResult.notFound("Pharmacy account not found.");
+                        }
+                        String rawName = rs.getString("name");
+                        pharmacyName = rawName == null ? "Pharmacy" : rawName.trim();
+                    }
+                }
+
+                String hashedPassword = PasswordUtil.hashPassword(newPassword);
+                int updated;
+                String updateSql = "UPDATE public.pharmacies SET password = ? WHERE pharmacy_id = ?";
+                try (PreparedStatement update = conn.prepareStatement(updateSql)) {
+                    update.setString(1, hashedPassword);
+                    update.setInt(2, pharmacyId);
+                    updated = update.executeUpdate();
+                }
+
+                if (updated != 1) {
+                    conn.rollback();
+                    return ResetResult.failure("Expected exactly 1 pharmacy account to be updated. Rolled back.");
+                }
+
+                conn.commit();
+                return ResetResult.ok("Password updated successfully for 1 pharmacy account.", pharmacyName);
+            } catch (SQLException | RuntimeException ex) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackEx) {
+                    ex.addSuppressed(rollbackEx);
+                }
+                throw ex;
+            } finally {
+                try {
+                    conn.setAutoCommit(previousAutoCommit);
+                } catch (SQLException ignored) {
+                    // Connection cleanup must not obscure the original result or exception.
+                }
+            }
+        } finally {
+            clearChars(newPassword);
+        }
+    }
+
     /** Matches pharmacy_signup.jsp rule: 8+ chars with at least one lowercase, uppercase, and digit. */
     public static boolean isValidPassword(char[] password) {
         if (password == null || password.length < MIN_PASSWORD_LENGTH) {
@@ -205,19 +301,31 @@ public final class PharmacyPasswordReset {
     /** Non-sensitive outcome of a manual reset attempt. */
     public static final class ResetResult {
         public final boolean success;
+        public final boolean notFound;
         public final String message;
+        public final String pharmacyName;
 
-        private ResetResult(boolean success, String message) {
+        private ResetResult(boolean success, boolean notFound, String message, String pharmacyName) {
             this.success = success;
+            this.notFound = notFound;
             this.message = message;
+            this.pharmacyName = pharmacyName;
         }
 
         private static ResetResult ok(String message) {
-            return new ResetResult(true, message);
+            return new ResetResult(true, false, message, null);
+        }
+
+        private static ResetResult ok(String message, String pharmacyName) {
+            return new ResetResult(true, false, message, pharmacyName);
         }
 
         private static ResetResult failure(String message) {
-            return new ResetResult(false, message);
+            return new ResetResult(false, false, message, null);
+        }
+
+        private static ResetResult notFound(String message) {
+            return new ResetResult(false, true, message, null);
         }
     }
 }
