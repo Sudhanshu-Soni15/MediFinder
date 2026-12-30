@@ -19,17 +19,15 @@ import javax.servlet.http.HttpSession;
 
 public class MedicineDetailsServlet extends HttpServlet {
 
+    public static final String SESSION_PENDING_MEDICINE_ID = "pendingMedicineId";
+    public static final String SESSION_PENDING_PHARMACY_EMAIL = "pendingPharmacyEmail";
+
     private final MedicineDAO medicineDAO = new MedicineDAO();
     private final CartDAO cartDAO = new CartDAO();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-
-        if (!isUserLoggedIn(request.getSession(false))) {
-            response.sendRedirect("login.jsp");
-            return;
-        }
 
         loadMedicineDetails(request, response);
     }
@@ -38,18 +36,24 @@ public class MedicineDetailsServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
-        HttpSession session = request.getSession(false);
-        if (!isUserLoggedIn(session)) {
-            response.sendRedirect("login.jsp");
-            return;
-        }
-
         if (request.getParameter("addToCart") == null) {
             loadMedicineDetails(request, response);
             return;
         }
 
-        handleAddToCart(request, response, session);
+        HttpSession session = request.getSession(false);
+        if (isUserLoggedIn(session)) {
+            handleAddToCart(request, response, session);
+            return;
+        }
+
+        if (isAuthenticatedSession(session)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    "Only customer accounts can add items to the cart.");
+            return;
+        }
+
+        handleGuestAddToCart(request, response);
     }
 
     private void loadMedicineDetails(HttpServletRequest request, HttpServletResponse response)
@@ -65,10 +69,14 @@ public class MedicineDetailsServlet extends HttpServlet {
             userLon = resolveCoordinate(request, "userLon", "userLng");
         }
 
-        if (userLat != null && userLon != null) {
-            request.getSession().setAttribute("userLat", userLat);
-            request.getSession().setAttribute("userLon", userLon);
-            request.getSession().setAttribute("userLng", userLon);
+        if (isValidCoordinatePair(userLat, userLon)) {
+            HttpSession session = request.getSession(true);
+            session.setAttribute("userLat", userLat);
+            session.setAttribute("userLon", userLon);
+            session.setAttribute("userLng", userLon);
+        } else {
+            userLat = null;
+            userLon = null;
         }
 
         if (medicineId != null) {
@@ -243,8 +251,81 @@ public class MedicineDetailsServlet extends HttpServlet {
         response.sendRedirect(redirectUrl + "&" + cartMessageKey + "=" + encode(cartMessage));
     }
 
+    /** Validates a guest's selected listing and stores pending context before login. */
+    private void handleGuestAddToCart(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+
+        Integer medicineId = parsePositiveId(request.getParameter("id"));
+        if (medicineId == null) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "A valid positive medicine ID is required.");
+            return;
+        }
+
+        List<Map<String, Object>> pharmacyListings;
+        try {
+            pharmacyListings = medicineDAO.getPharmaciesByMedicineId(medicineId.intValue(), null, null);
+        } catch (RuntimeException ex) {
+            getServletContext().log("Failed to verify guest medicine listing.", ex);
+            response.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR,
+                    "Unable to verify the selected medicine listing right now.");
+            return;
+        }
+
+        Map<String, Object> matchedListing = findListingByMedicineId(pharmacyListings, medicineId.intValue());
+        if (matchedListing == null) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Medicine listing not found.");
+            return;
+        }
+
+        Object storedEmail = matchedListing.get("email");
+        String actualPharmacyEmail = storedEmail == null ? "" : normalize(String.valueOf(storedEmail));
+        if (actualPharmacyEmail.isEmpty()) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "Selected medicine listing does not have a verified pharmacy owner.");
+            return;
+        }
+
+        String submittedPharmacyEmail = normalize(request.getParameter("pharmacyEmail"));
+        if (!submittedPharmacyEmail.isEmpty() && !actualPharmacyEmail.equalsIgnoreCase(submittedPharmacyEmail)) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "Pharmacy ownership could not be verified for this medicine listing.");
+            return;
+        }
+
+        HttpSession guestSession = request.getSession(true);
+        guestSession.setAttribute(SESSION_PENDING_MEDICINE_ID, medicineId);
+        guestSession.setAttribute(SESSION_PENDING_PHARMACY_EMAIL, actualPharmacyEmail);
+        response.sendRedirect("login.jsp");
+    }
+
+    private Map<String, Object> findListingByMedicineId(
+            List<Map<String, Object>> pharmacyListings,
+            int medicineId) {
+
+        if (pharmacyListings == null) {
+            return null;
+        }
+
+        for (Map<String, Object> listing : pharmacyListings) {
+            Object rawId = listing.get("medicineId");
+            if (rawId instanceof Number && ((Number) rawId).intValue() == medicineId) {
+                return listing;
+            }
+            if (rawId != null && String.valueOf(medicineId).equals(normalize(String.valueOf(rawId)))) {
+                return listing;
+            }
+        }
+        return null;
+    }
+
     private boolean isUserLoggedIn(HttpSession session) {
         return session != null && "USER".equals(session.getAttribute("role"));
+    }
+
+    private boolean isAuthenticatedSession(HttpSession session) {
+        return session != null
+                && (session.getAttribute("role") != null || session.getAttribute("userEmail") != null);
     }
 
     private void prioritizeSelectedPharmacy(
@@ -324,10 +405,25 @@ public class MedicineDetailsServlet extends HttpServlet {
         }
     }
 
+    private Integer parsePositiveId(String value) {
+        String normalized = normalize(value);
+        if (!normalized.matches("[1-9][0-9]*")) {
+            return null;
+        }
+
+        try {
+            int parsed = Integer.parseInt(normalized);
+            return parsed > 0 ? Integer.valueOf(parsed) : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     private Double resolveCoordinate(HttpServletRequest request, String parameterName, String sessionAttribute) {
         String value = normalize(request.getParameter(parameterName));
         if (value.isEmpty()) {
-            Object sessionValue = request.getSession().getAttribute(sessionAttribute);
+            HttpSession session = request.getSession(false);
+            Object sessionValue = session == null ? null : session.getAttribute(sessionAttribute);
             if (sessionValue != null) {
                 value = normalize(String.valueOf(sessionValue));
             }
@@ -338,10 +434,22 @@ public class MedicineDetailsServlet extends HttpServlet {
         }
 
         try {
-            return Double.valueOf(value);
+            Double parsed = Double.valueOf(value);
+            return Double.isFinite(parsed.doubleValue()) ? parsed : null;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private boolean isValidCoordinatePair(Double lat, Double lon) {
+        if (lat == null || lon == null) {
+            return false;
+        }
+        double latValue = lat.doubleValue();
+        double lonValue = lon.doubleValue();
+        return Double.isFinite(latValue) && Double.isFinite(lonValue)
+                && latValue >= -90.0 && latValue <= 90.0
+                && lonValue >= -180.0 && lonValue <= 180.0;
     }
 
     private int parseQuantity(String value) {

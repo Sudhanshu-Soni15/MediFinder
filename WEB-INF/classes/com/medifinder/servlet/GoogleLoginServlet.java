@@ -7,15 +7,22 @@ import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.medifinder.dao.MedicineDAO;
 import com.medifinder.util.DBConnection;
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import javax.servlet.ServletContext;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpSession;
 import javax.servlet.http.HttpServlet;
@@ -26,6 +33,8 @@ public class GoogleLoginServlet extends HttpServlet {
 
     private static final String GOOGLE_CLIENT_ID =
             "831999247930-a79mpg2nupoa829ckfvi0t3vfhsio9bl.apps.googleusercontent.com";
+    private static final Pattern EMAIL_PATTERN =
+            Pattern.compile("^[^\\s@<>\"'\\r\\n]+@[^\\s@<>\"'\\r\\n]+\\.[^\\s@<>\"'\\r\\n]+$");
 
     private static final GoogleIdTokenVerifier GOOGLE_ID_TOKEN_VERIFIER =
             new GoogleIdTokenVerifier.Builder(
@@ -39,9 +48,6 @@ public class GoogleLoginServlet extends HttpServlet {
             throws ServletException, IOException {
 
         String requestBody = readRequestBody(request);
-
-        System.out.println("Google Login Request Body:");
-        System.out.println(requestBody);
 
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
@@ -66,22 +72,30 @@ public class GoogleLoginServlet extends HttpServlet {
             String googleUserId = safeValue(payload.getSubject());
             String profilePicture = safeValue(payload.get("picture"));
 
-            System.out.println("Google User Verified Successfully");
-            System.out.println("Name: " + name);
-            System.out.println("Email: " + email);
-            System.out.println("Google ID: " + googleUserId);
-
             if (email.isEmpty() || googleUserId.isEmpty()) {
                 writeJsonError(response, HttpServletResponse.SC_BAD_REQUEST, "Google account details are incomplete");
                 return;
             }
 
             GoogleUser user = findOrCreateGoogleUser(name, email, googleUserId, profilePicture);
-            createLoginSession(request, user);
+            HttpSession session = createLoginSession(request, user);
+
+            String redirect;
+            if ("USER".equals(user.role)) {
+                if (user.hasPhone()) {
+                    String pendingRedirect = consumePendingMedicineRedirect(request, session, getServletContext());
+                    redirect = pendingRedirect != null ? pendingRedirect : "home.jsp";
+                } else {
+                    redirect = "complete_profile.jsp";
+                }
+            } else {
+                clearPendingMedicineContext(session);
+                redirect = "PHARMACY".equals(user.role) ? "pharmacy_dashboard.jsp" : "home.jsp";
+            }
 
             JsonObject json = new JsonObject();
             json.addProperty("success", true);
-            json.addProperty("redirect", user.hasPhone() ? "home.jsp" : "complete_profile.jsp");
+            json.addProperty("redirect", redirect);
             response.getWriter().write(json.toString());
         } catch (GeneralSecurityException e) {
             handleInvalidGoogleToken(response);
@@ -176,8 +190,9 @@ public class GoogleLoginServlet extends HttpServlet {
         throw new SQLException("Google user insert did not return a row");
     }
 
-    private void createLoginSession(HttpServletRequest request, GoogleUser user) {
+    private HttpSession createLoginSession(HttpServletRequest request, GoogleUser user) {
         HttpSession existingSession = request.getSession(false);
+        PreservedGuestContext guestContext = captureGuestContext(existingSession);
         if (existingSession != null) {
             existingSession.invalidate();
         }
@@ -188,6 +203,227 @@ public class GoogleLoginServlet extends HttpServlet {
         session.setAttribute("userEmail", user.email);
         session.setAttribute("role", user.role);
         session.setAttribute("loginType", "google");
+
+        if ("USER".equals(user.role) && guestContext != null) {
+            if (guestContext.hasCoordinates()) {
+                session.setAttribute("userLat", guestContext.userLat);
+                session.setAttribute("userLon", guestContext.userLon);
+                session.setAttribute("userLng", guestContext.userLon);
+            }
+            if (guestContext.hasPendingMedicine()) {
+                session.setAttribute(MedicineDetailsServlet.SESSION_PENDING_MEDICINE_ID,
+                        guestContext.pendingMedicineId);
+                session.setAttribute(MedicineDetailsServlet.SESSION_PENDING_PHARMACY_EMAIL,
+                        guestContext.pendingPharmacyEmail);
+            }
+        }
+        return session;
+    }
+
+    /** Validates and clears pending medicine context, returning an internal redirect path or null. */
+    public static String consumePendingMedicineRedirect(
+            HttpServletRequest request,
+            HttpSession session,
+            ServletContext servletContext) {
+        return consumePendingMedicineRedirect(request, session, servletContext, new MedicineDAO());
+    }
+
+    static String consumePendingMedicineRedirect(
+            HttpServletRequest request,
+            HttpSession session,
+            ServletContext servletContext,
+            MedicineDAO medicineDAO) {
+        if (session == null) {
+            return null;
+        }
+
+        Integer medicineId = parsePositiveInteger(
+                session.getAttribute(MedicineDetailsServlet.SESSION_PENDING_MEDICINE_ID));
+        String pharmacyEmail = parseValidEmail(
+                session.getAttribute(MedicineDetailsServlet.SESSION_PENDING_PHARMACY_EMAIL));
+        clearPendingMedicineContext(session);
+
+        if (medicineId == null || pharmacyEmail == null) {
+            return null;
+        }
+
+        final List<Map<String, Object>> pharmacyListings;
+        try {
+            pharmacyListings = medicineDAO.getPharmaciesByMedicineId(medicineId.intValue(), null, null);
+        } catch (RuntimeException ex) {
+            if (servletContext != null) {
+                servletContext.log("Failed to revalidate pending medicine listing after login.", ex);
+            }
+            return null;
+        }
+
+        String verifiedPharmacyEmail = findVerifiedPharmacyEmail(
+                pharmacyListings, medicineId.intValue(), pharmacyEmail);
+        if (verifiedPharmacyEmail == null) {
+            return null;
+        }
+
+        String contextPath = request.getContextPath();
+        if (contextPath == null || "/".equals(contextPath)) {
+            contextPath = "";
+        }
+
+        return contextPath
+                + "/MedicineDetailsServlet?id=" + medicineId.intValue()
+                + "&pharmacyEmail=" + URLEncoder.encode(verifiedPharmacyEmail, StandardCharsets.UTF_8);
+    }
+
+    /** Removes pending customer medicine selection attributes from the session. */
+    public static void clearPendingMedicineContext(HttpSession session) {
+        if (session != null) {
+            session.removeAttribute(MedicineDetailsServlet.SESSION_PENDING_MEDICINE_ID);
+            session.removeAttribute(MedicineDetailsServlet.SESSION_PENDING_PHARMACY_EMAIL);
+        }
+    }
+
+    private PreservedGuestContext captureGuestContext(HttpSession session) {
+        if (session == null) {
+            return null;
+        }
+
+        Integer pendingMedicineId = parsePositiveInteger(
+                session.getAttribute(MedicineDetailsServlet.SESSION_PENDING_MEDICINE_ID));
+        String pendingPharmacyEmail = parseValidEmail(
+                session.getAttribute(MedicineDetailsServlet.SESSION_PENDING_PHARMACY_EMAIL));
+        if (pendingMedicineId == null || pendingPharmacyEmail == null) {
+            pendingMedicineId = null;
+            pendingPharmacyEmail = null;
+        }
+
+        Double userLat = parseCoordinate(session.getAttribute("userLat"), -90.0, 90.0);
+        Double userLon = parseCoordinate(session.getAttribute("userLon"), -180.0, 180.0);
+        if (userLon == null) {
+            userLon = parseCoordinate(session.getAttribute("userLng"), -180.0, 180.0);
+        }
+        if (userLat == null || userLon == null) {
+            userLat = null;
+            userLon = null;
+        }
+
+        return new PreservedGuestContext(pendingMedicineId, pendingPharmacyEmail, userLat, userLon);
+    }
+
+    private static String findVerifiedPharmacyEmail(
+            List<Map<String, Object>> pharmacyListings,
+            int medicineId,
+            String expectedEmail) {
+        if (pharmacyListings == null) {
+            return null;
+        }
+
+        for (Map<String, Object> listing : pharmacyListings) {
+            Object rawId = listing.get("medicineId");
+            boolean matchesId = (rawId instanceof Number && ((Number) rawId).intValue() == medicineId)
+                    || (rawId != null && String.valueOf(medicineId).equals(String.valueOf(rawId).trim()));
+            if (!matchesId) {
+                continue;
+            }
+
+            String actualEmail = parseValidEmail(listing.get("email"));
+            if (actualEmail != null && actualEmail.equalsIgnoreCase(expectedEmail)) {
+                return actualEmail;
+            }
+            return null;
+        }
+        return null;
+    }
+
+    private static Integer parsePositiveInteger(Object rawValue) {
+        if (rawValue instanceof Integer) {
+            int value = ((Integer) rawValue).intValue();
+            return value > 0 ? Integer.valueOf(value) : null;
+        }
+        if (rawValue instanceof Number) {
+            long value = ((Number) rawValue).longValue();
+            if (value > 0 && value <= Integer.MAX_VALUE && ((Number) rawValue).doubleValue() == (double) value) {
+                return Integer.valueOf((int) value);
+            }
+            return null;
+        }
+        if (!(rawValue instanceof String)) {
+            return null;
+        }
+
+        String trimmed = ((String) rawValue).trim();
+        if (!trimmed.matches("[1-9][0-9]*")) {
+            return null;
+        }
+        try {
+            int value = Integer.parseInt(trimmed);
+            return value > 0 ? Integer.valueOf(value) : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static String parseValidEmail(Object rawValue) {
+        if (!(rawValue instanceof String)) {
+            return null;
+        }
+        String trimmed = ((String) rawValue).trim();
+        if (trimmed.isEmpty() || trimmed.length() > 254 || !EMAIL_PATTERN.matcher(trimmed).matches()) {
+            return null;
+        }
+        return trimmed;
+    }
+
+    private static Double parseCoordinate(Object rawValue, double min, double max) {
+        if (rawValue == null) {
+            return null;
+        }
+
+        final double parsed;
+        if (rawValue instanceof Number) {
+            parsed = ((Number) rawValue).doubleValue();
+        } else if (rawValue instanceof String) {
+            String trimmed = ((String) rawValue).trim();
+            if (trimmed.isEmpty()) {
+                return null;
+            }
+            try {
+                parsed = Double.parseDouble(trimmed);
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        } else {
+            return null;
+        }
+
+        if (!Double.isFinite(parsed) || parsed < min || parsed > max) {
+            return null;
+        }
+        return Double.valueOf(parsed);
+    }
+
+    private static final class PreservedGuestContext {
+        private final Integer pendingMedicineId;
+        private final String pendingPharmacyEmail;
+        private final Double userLat;
+        private final Double userLon;
+
+        private PreservedGuestContext(
+                Integer pendingMedicineId,
+                String pendingPharmacyEmail,
+                Double userLat,
+                Double userLon) {
+            this.pendingMedicineId = pendingMedicineId;
+            this.pendingPharmacyEmail = pendingPharmacyEmail;
+            this.userLat = userLat;
+            this.userLon = userLon;
+        }
+
+        private boolean hasPendingMedicine() {
+            return pendingMedicineId != null && pendingPharmacyEmail != null;
+        }
+
+        private boolean hasCoordinates() {
+            return userLat != null && userLon != null;
+        }
     }
 
     private String safeRole(String role) {

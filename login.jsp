@@ -1,6 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
-<%@ page import="com.medifinder.dao.UserDAO,com.medifinder.dao.PharmacyDAO,java.net.URLEncoder"%>
+<%@ page import="com.medifinder.dao.UserDAO,com.medifinder.dao.PharmacyDAO,com.medifinder.servlet.GoogleLoginServlet,java.net.URLEncoder"%>
 <%
 if (session.getAttribute("role") != null) {
     if ("PHARMACY".equals(session.getAttribute("role"))) {
@@ -41,6 +41,8 @@ if (isPost) {
         if (result != null) {
             String name = result[0];
             String role = result[1];
+            request.getSession(true);
+            request.changeSessionId();
             session.setAttribute("userEmail", email);
             session.setAttribute("userName", name);
             session.setAttribute("role", role);
@@ -50,8 +52,14 @@ if (isPost) {
             }
 
             if ("PHARMACY".equals(role)) {
+                GoogleLoginServlet.clearPendingMedicineContext(session);
                 response.sendRedirect("pharmacy_dashboard.jsp");
+            } else if ("USER".equals(role)) {
+                String pendingRedirect = GoogleLoginServlet.consumePendingMedicineRedirect(
+                        request, session, application);
+                response.sendRedirect(pendingRedirect != null ? pendingRedirect : "home.jsp");
             } else {
+                GoogleLoginServlet.clearPendingMedicineContext(session);
                 response.sendRedirect("home.jsp");
             }
             return;

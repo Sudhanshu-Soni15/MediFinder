@@ -3,8 +3,8 @@
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
 <%@ taglib prefix="fmt" uri="http://java.sun.com/jsp/jstl/fmt"%>
 <%
-if (!"USER".equals(session.getAttribute("role"))) {
-  response.sendRedirect("login.jsp");
+if (!Boolean.TRUE.equals(request.getAttribute("hasBackendMedicines"))) {
+  request.getRequestDispatcher("/search").forward(request, response);
   return;
 }
 
@@ -245,26 +245,35 @@ if (medicines == null) {
                   </c:choose>
                 </div>
                 <div class="mt-auto">
-                  <div class="grid grid-cols-2 gap-3">
-                    <a href="${detailUrl}" class="block w-full rounded-lg border border-orange-200 bg-orange-50 px-4 py-2 text-center text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
-                      View Details
-                    </a>
-                    <form method="post" action="MedicineDetailsServlet" class="w-full">
-                      <input type="hidden" name="addToCart" value="true" />
-                      <input type="hidden" name="id" value="${med.id}" />
-                      <input type="hidden" name="name" value="${med.name}" />
-                      <input type="hidden" name="price" value="${empty med.price ? '0' : med.price}" />
-                      <input type="hidden" name="pharmacyName" value="${med.pharmacyName}" />
-                      <input type="hidden" name="pharmacyEmail" value="${med.pharmacyEmail}" />
-                      <input type="hidden" name="stripInfo" value="${empty med.stripInfo ? '1 strip = 10 tablets' : med.stripInfo}" />
-                      <input type="hidden" name="tabletsPerStrip" value="${empty med.tabletsPerStrip ? '10' : med.tabletsPerStrip}" />
-                      <input type="hidden" name="available" value="${not empty med.stock and med.stock ne '0'}" />
-                      <input type="hidden" name="quantity" value="1" />
-                      <button type="submit" class="block w-full rounded-lg border border-pink-200 bg-pink-50 px-4 py-2 text-center text-sm font-semibold text-pink-600 transition hover:border-pink-300 hover:bg-pink-100">
-                        Add to Cart
-                      </button>
-                    </form>
-                  </div>
+                  <c:choose>
+                    <c:when test="${sessionScope.role eq 'USER'}">
+                      <div class="grid grid-cols-2 gap-3">
+                        <a href="${detailUrl}" class="block w-full rounded-lg border border-orange-200 bg-orange-50 px-4 py-2 text-center text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
+                          View Details
+                        </a>
+                        <form method="post" action="MedicineDetailsServlet" class="w-full">
+                          <input type="hidden" name="addToCart" value="true" />
+                          <input type="hidden" name="id" value="${med.id}" />
+                          <input type="hidden" name="name" value="${med.name}" />
+                          <input type="hidden" name="price" value="${empty med.price ? '0' : med.price}" />
+                          <input type="hidden" name="pharmacyName" value="${med.pharmacyName}" />
+                          <input type="hidden" name="pharmacyEmail" value="${med.pharmacyEmail}" />
+                          <input type="hidden" name="stripInfo" value="${empty med.stripInfo ? '1 strip = 10 tablets' : med.stripInfo}" />
+                          <input type="hidden" name="tabletsPerStrip" value="${empty med.tabletsPerStrip ? '10' : med.tabletsPerStrip}" />
+                          <input type="hidden" name="available" value="${not empty med.stock and med.stock ne '0'}" />
+                          <input type="hidden" name="quantity" value="1" />
+                          <button type="submit" class="block w-full rounded-lg border border-pink-200 bg-pink-50 px-4 py-2 text-center text-sm font-semibold text-pink-600 transition hover:border-pink-300 hover:bg-pink-100">
+                            Add to Cart
+                          </button>
+                        </form>
+                      </div>
+                    </c:when>
+                    <c:otherwise>
+                      <a href="${detailUrl}" class="block w-full rounded-lg border border-orange-200 bg-orange-50 px-4 py-2 text-center text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
+                        View Details
+                      </a>
+                    </c:otherwise>
+                  </c:choose>
                 </div>
               </article>
             </c:forEach>

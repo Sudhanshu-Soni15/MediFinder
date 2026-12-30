@@ -62,6 +62,16 @@ public class CompleteProfileServlet extends HttpServlet {
             }
 
             session.setAttribute("userPhone", phone);
+            if ("USER".equals(session.getAttribute("role"))) {
+                String pendingRedirect = GoogleLoginServlet.consumePendingMedicineRedirect(
+                        request, session, getServletContext());
+                if (pendingRedirect != null) {
+                    response.sendRedirect(pendingRedirect);
+                    return;
+                }
+            } else {
+                GoogleLoginServlet.clearPendingMedicineContext(session);
+            }
             response.sendRedirect("home.jsp");
         } catch (IllegalStateException e) {
             forwardWithError(request, response, "Unable to update your profile right now.");

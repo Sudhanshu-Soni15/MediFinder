@@ -243,8 +243,13 @@
                         <p class="font-semibold text-ink"><c:out value="${medicine.packageDescription}" /></p>
                         <p class="mt-1">Total units: <span data-total-units><c:out value="${medicine.unitsPerPack}" /></span></p>
                       </div>
-                      <button type="submit" class="inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-pink-500 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.02] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto" <c:if test="${not pharmacy.available}">disabled</c:if>>
-                        <c:choose><c:when test="${pharmacy.available}">Add to Cart</c:when><c:otherwise>Out of Stock</c:otherwise></c:choose>
+                      <button type="submit" class="inline-flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-orange-500 to-pink-500 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:scale-[1.02] hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto" <c:if test="${not pharmacy.available or (not empty sessionScope.role and sessionScope.role ne 'USER')}">disabled</c:if>>
+                        <c:choose>
+                          <c:when test="${not pharmacy.available}">Out of Stock</c:when>
+                          <c:when test="${sessionScope.role eq 'USER'}">Add to Cart</c:when>
+                          <c:when test="${empty sessionScope.userEmail and empty sessionScope.role}">Login to add</c:when>
+                          <c:otherwise>Customer account required</c:otherwise>
+                        </c:choose>
                       </button>
                     </div>
                   </form>

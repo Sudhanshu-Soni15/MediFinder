@@ -1,6 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
-<%@ page import="com.medifinder.dao.UserDAO"%>
+<%@ page import="com.medifinder.dao.UserDAO,com.medifinder.servlet.GoogleLoginServlet"%>
 <%!
 private boolean isRepeatedDigitPhone(String phone) {
     return phone != null && phone.matches("^(\\d)\\1{9}$");
@@ -53,10 +53,14 @@ if (isPost) {
         if (registeredName == null) {
             error = "An account with this email already exists.";
         } else {
+            request.getSession(true);
+            request.changeSessionId();
             session.setAttribute("userEmail", email);
             session.setAttribute("userName", registeredName);
             session.setAttribute("role", "USER");
-            response.sendRedirect("home.jsp");
+            String pendingRedirect = GoogleLoginServlet.consumePendingMedicineRedirect(
+                    request, session, application);
+            response.sendRedirect(pendingRedirect != null ? pendingRedirect : "home.jsp");
             return;
         }
     }
