@@ -120,6 +120,9 @@ if (medicines == null) {
               <input type="hidden" name="sort" value="${selectedSort}" />
               <input type="hidden" name="distance" value="${selectedDistance}" />
               <input type="hidden" name="rating" value="${selectedRating}" />
+              <c:if test="${not empty selectedPharmacyId}">
+                <input type="hidden" name="pharmacyId" value="<c:out value='${selectedPharmacyId}' />" />
+              </c:if>
               <c:if test="${availabilityOnly}">
                 <input type="hidden" name="availability" value="on" />
               </c:if>
@@ -136,6 +139,9 @@ if (medicines == null) {
         <div class="rounded-2xl bg-white/80 p-4 shadow-soft sm:p-6">
           <form id="filtersForm" action="search" method="get">
             <input type="hidden" name="query" value="${searchQuery}" />
+            <c:if test="${not empty selectedPharmacyId}">
+              <input type="hidden" name="pharmacyId" value="<c:out value='${selectedPharmacyId}' />" />
+            </c:if>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div data-select-card data-select-target="sortPriceSelect" tabindex="0" role="button" aria-haspopup="listbox" aria-label="Sort medicines by price" class="flex cursor-pointer items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium shadow-sm transition hover:shadow-md focus:outline-none focus:ring-2 focus:ring-teal/40 ${hasPriceFilter ? 'border-orange-200 bg-orange-50 text-orange-700' : 'border-transparent bg-white text-slate-600'}">
                 <span class="flex items-center gap-2">
@@ -238,11 +244,45 @@ if (medicines == null) {
       </section>
 
       <section class="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
-    
+        <c:if test="${not empty selectedPharmacyName}">
+          <c:url var="allPharmaciesUrl" value="/search">
+            <c:if test="${not empty searchQuery}"><c:param name="query" value="${searchQuery}" /></c:if>
+            <c:if test="${not empty selectedSort}"><c:param name="sort" value="${selectedSort}" /></c:if>
+            <c:if test="${not empty selectedDistance}"><c:param name="distance" value="${selectedDistance}" /></c:if>
+            <c:if test="${not empty selectedRating}"><c:param name="rating" value="${selectedRating}" /></c:if>
+            <c:if test="${availabilityOnly}"><c:param name="availability" value="on" /></c:if>
+          </c:url>
+          <div id="selectedPharmacyBanner" class="mb-6 flex flex-col gap-3 rounded-2xl border border-orange-200 bg-orange-50/80 px-5 py-3.5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-sm text-ink">
+              Showing medicines from <span class="font-bold"><c:out value="${selectedPharmacyName}" /></span>
+            </p>
+            <a href="${allPharmaciesUrl}" class="inline-flex shrink-0 items-center justify-center rounded-full border border-orange-200 bg-white px-4 py-1.5 text-xs font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-50">
+              Show all pharmacies
+            </a>
+          </div>
+        </c:if>
 
         <c:if test="${empty medicines}">
-          <div id="emptyState" class="flex items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white/70 py-16 text-center text-slate-500">
+          <div id="emptyState" class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white/70 px-6 py-16 text-center text-slate-500">
             <c:choose>
+              <c:when test="${invalidPharmacyFilter}">
+                <p class="text-lg font-medium text-ink">The selected pharmacy could not be found.</p>
+                <a href="<c:url value='/search' />" class="inline-flex items-center justify-center rounded-full border border-orange-200 bg-orange-50 px-5 py-2 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
+                  Browse all pharmacies
+                </a>
+              </c:when>
+              <c:when test="${not empty selectedPharmacyName and empty searchQuery}">
+                <p class="text-lg font-medium">No matching medicines found at <c:out value="${selectedPharmacyName}" />.</p>
+                <a href="${allPharmaciesUrl}" class="inline-flex items-center justify-center rounded-full border border-orange-200 bg-orange-50 px-5 py-2 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
+                  Show all pharmacies
+                </a>
+              </c:when>
+              <c:when test="${not empty selectedPharmacyName}">
+                <p class="text-lg font-medium">No medicines found for &ldquo;<c:out value="${searchQuery}" />&rdquo; at <c:out value="${selectedPharmacyName}" />.</p>
+                <a href="${allPharmaciesUrl}" class="inline-flex items-center justify-center rounded-full border border-orange-200 bg-orange-50 px-5 py-2 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100">
+                  Show all pharmacies
+                </a>
+              </c:when>
               <c:when test="${empty searchQuery}">
                 <p class="text-lg font-medium">No medicines available yet. Ask a pharmacy partner to add listings.</p>
               </c:when>
@@ -333,10 +373,14 @@ if (medicines == null) {
         var distanceSelect = document.getElementById("distanceSelect");
         var ratingSelect = document.getElementById("ratingSelect");
         var availabilityInput = document.querySelector("#filtersForm input[name='availability']");
+        var pharmacyIdInput = document.querySelector("#searchForm input[name='pharmacyId']");
 
         var query = searchInput ? searchInput.value.trim() : "";
         if (query) {
           params.set("query", query);
+        }
+        if (pharmacyIdInput && pharmacyIdInput.value) {
+          params.set("pharmacyId", pharmacyIdInput.value);
         }
         if (sortSelect && sortSelect.value) {
           params.set("sort", sortSelect.value);

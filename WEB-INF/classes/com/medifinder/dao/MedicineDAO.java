@@ -36,6 +36,18 @@ public List<Map<String, String>> searchMedicines(
         boolean availability,
         double userLat,
         double userLng) {
+    return searchMedicines(query, sort, distance, rating, availability, userLat, userLng, null);
+}
+
+public List<Map<String, String>> searchMedicines(
+        String query,
+        String sort,
+        String distance,
+        String rating,
+        boolean availability,
+        double userLat,
+        double userLng,
+        Integer pharmacyId) {
 
         List<Map<String, String>> medicines = new ArrayList<Map<String, String>>();
 
@@ -52,6 +64,9 @@ String distanceExpr = hasLocation
     : "m.distance";
 String latitudeExpr = hasLocation ? "p.latitude" : "NULL";
 String longitudeExpr = hasLocation ? "p.longitude" : "NULL";
+String pharmacyJoin = pharmacyId != null
+        ? "INNER JOIN public.pharmacies p ON LOWER(TRIM(m.pharmacy_email)) = LOWER(TRIM(p.email)) "
+        : (hasLocation ? "LEFT JOIN public.pharmacies p ON m.pharmacy_email = p.email " : "");
 
 StringBuilder sql = new StringBuilder(
         "SELECT m.medicine_id, m.medicine_name, m.price, m.stock, " 
@@ -60,11 +75,15 @@ StringBuilder sql = new StringBuilder(
                 + "m.pharmacy_email, m.pharmacy_name, m.tablets_per_strip, m.strip_info "
                 + "FROM public.medicines m "
                 + "LEFT JOIN public.medicine_catalog c ON m.catalog_id = c.catalog_id "
-                + (hasLocation ? "LEFT JOIN public.pharmacies p ON m.pharmacy_email = p.email " : "")
+                + pharmacyJoin
                 + "WHERE (m.medicine_name ILIKE ? OR c.medicine_name ILIKE ? "
                 + "OR c.brand_name ILIKE ? OR c.generic_name ILIKE ? OR c.composition ILIKE ? "
                 + "OR m.manufacturer ILIKE ? OR m.category ILIKE ? "
                 + "OR c.manufacturer ILIKE ? OR c.category ILIKE ?)");
+
+        if (pharmacyId != null) {
+            sql.append(" AND p.pharmacy_id = ? AND (m.catalog_id IS NULL OR c.is_active = TRUE)");
+        }
 
 if (availability) {
             sql.append(" AND COALESCE(m.stock, 0) > 0");
@@ -92,6 +111,10 @@ if (availability) {
             String searchPattern = "%" + safeQuery + "%";
             for (int searchField = 0; searchField < 9; searchField++) {
                 statement.setString(index++, searchPattern);
+            }
+
+            if (pharmacyId != null) {
+                statement.setInt(index++, pharmacyId.intValue());
             }
 
             if (filterByRating) {
@@ -824,6 +847,27 @@ public void reduceStock(List<Map<String, String>> orderItems) {
         return data;
     }
 
+    /** Returns the public display name for a registered pharmacy ID, or null if not found. */
+    public String getPharmacyNameById(int pharmacyId) {
+        if (pharmacyId <= 0) {
+            return null;
+        }
+        String sql = "SELECT name FROM public.pharmacies WHERE pharmacy_id = ? LIMIT 1";
+        try (Connection connection = DBConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, pharmacyId);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                if (resultSet.next()) {
+                    String name = value(resultSet, "name");
+                    return name.isEmpty() ? null : name;
+                }
+            }
+        } catch (SQLException e) {
+            return null;
+        }
+        return null;
+    }
+
     /** Returns up to 4 registered pharmacies with eligible published medicine listings (read-only, no PII). */
     public List<Map<String, Object>> getFeaturedPharmacies(Double userLat, Double userLng, int limit) {
         List<Map<String, Object>> pharmacies = new ArrayList<Map<String, Object>>();
@@ -831,9 +875,9 @@ public void reduceStock(List<Map<String, String>> orderItems) {
         boolean validLocation = isValidCoordinatePair(userLat, userLng);
 
         String sql = validLocation
-                ? "SELECT pharmacy_name, pharmacy_address, listing_count, distance_km "
+                ? "SELECT pharmacy_id, pharmacy_name, pharmacy_address, listing_count, distance_km "
                         + "FROM ("
-                        + "SELECT p.name AS pharmacy_name, p.address AS pharmacy_address, "
+                        + "SELECT p.pharmacy_id AS pharmacy_id, p.name AS pharmacy_name, p.address AS pharmacy_address, "
                         + "COUNT(m.medicine_id) AS listing_count, "
                         + "CASE WHEN p.latitude IS NOT NULL AND p.longitude IS NOT NULL "
                         + "AND p.latitude BETWEEN -90 AND 90 AND p.longitude BETWEEN -180 AND 180 "
@@ -854,7 +898,7 @@ public void reduceStock(List<Map<String, String>> orderItems) {
                         + ") featured "
                         + "ORDER BY distance_km ASC NULLS LAST, listing_count DESC, LOWER(TRIM(pharmacy_name)) ASC "
                         + "LIMIT ?"
-                : "SELECT p.name AS pharmacy_name, p.address AS pharmacy_address, "
+                : "SELECT p.pharmacy_id AS pharmacy_id, p.name AS pharmacy_name, p.address AS pharmacy_address, "
                         + "COUNT(m.medicine_id) AS listing_count, "
                         + "NULL::DOUBLE PRECISION AS distance_km "
                         + "FROM public.pharmacies p "
@@ -882,6 +926,7 @@ public void reduceStock(List<Map<String, String>> orderItems) {
             try (ResultSet resultSet = statement.executeQuery()) {
                 while (resultSet.next()) {
                     Map<String, Object> pharmacy = new LinkedHashMap<String, Object>();
+                    pharmacy.put("pharmacyId", Integer.valueOf(resultSet.getInt("pharmacy_id")));
                     pharmacy.put("name", value(resultSet, "pharmacy_name"));
                     pharmacy.put("address", value(resultSet, "pharmacy_address"));
                     pharmacy.put("listingCount", Integer.valueOf(resultSet.getInt("listing_count")));

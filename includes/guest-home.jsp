@@ -269,7 +269,10 @@
                 <c:out value="${pharmacy.listingCount}" /> <c:choose><c:when test="${pharmacy.listingCount eq 1}">active listing</c:when><c:otherwise>active listings</c:otherwise></c:choose>
               </p>
 
-              <a href="${searchRouteUrl}" class="mt-5 inline-flex w-full items-center justify-center rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-100">
+              <c:url var="pharmacySearchUrl" value="/search">
+                <c:param name="pharmacyId" value="${pharmacy.pharmacyId}" />
+              </c:url>
+              <a href="${pharmacySearchUrl}" class="mt-5 inline-flex w-full items-center justify-center rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-600 transition hover:border-orange-300 hover:bg-orange-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-100">
                 Browse Medicines
               </a>
             </article>
