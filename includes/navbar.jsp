@@ -32,6 +32,7 @@ request.setAttribute("isAuthPage", Boolean.valueOf(isAuthPage));
 request.setAttribute("isLoginPage", Boolean.valueOf(isLoginPage));
 request.setAttribute("cartCount", Integer.valueOf(cartCount));
 %>
+<c:url var="homePageUrl" value="/home.jsp" />
 <c:url var="searchPageUrl" value="/search" />
 <c:url var="cartPageUrl" value="/cart.jsp" />
 <c:url var="ordersPageUrl" value="/my_orders.jsp" />
@@ -49,7 +50,7 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
   <div class="mx-auto flex w-full max-w-7xl items-center justify-between gap-4">
     <c:choose>
       <c:when test="${isAuthPage}">
-        <a href="home.jsp" class="flex min-w-0 items-center gap-3">
+        <a href="${homePageUrl}" class="flex min-w-0 items-center gap-3">
           <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-r from-orange-500 to-pink-500 text-sm font-bold text-white shadow-md">
             MF
           </div>
@@ -73,7 +74,7 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
       </c:when>
 
       <c:otherwise>
-        <a href="home.jsp" class="flex min-w-0 items-center gap-3">
+        <a href="${homePageUrl}" class="flex min-w-0 items-center gap-3">
           <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-r from-orange-500 to-pink-500 text-sm font-bold text-white shadow-md">
             MF
           </div>
@@ -83,7 +84,7 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
         <div class="hidden items-center gap-4 text-sm font-medium md:flex lg:gap-6">
           <c:choose>
             <c:when test="${empty sessionScope.userEmail}">
-              <a href="home.jsp" class="transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+              <a href="${homePageUrl}" class="transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                 Home
               </a>
               <a href="${searchPageUrl}" class="transition duration-200 ${param.active eq 'search' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
@@ -98,7 +99,7 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
               </a>
             </c:when>
             <c:when test="${sessionScope.role eq 'ADMIN'}">
-              <a href="home.jsp" class="transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+              <a href="${homePageUrl}" class="transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                 Home
               </a>
               <a href="${adminPanelPageUrl}" class="transition duration-200 ${param.active eq 'admin' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
@@ -109,7 +110,7 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
               </a>
             </c:when>
             <c:when test="${sessionScope.role eq 'USER'}">
-              <a href="home.jsp" class="transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+              <a href="${homePageUrl}" class="transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                 Home
               </a>
               <a href="${searchPageUrl}" class="transition duration-200 ${param.active eq 'search' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
@@ -157,7 +158,7 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
           <div class="absolute right-0 mt-3 w-[min(16rem,calc(100vw-2rem))] space-y-1 rounded-2xl border border-slate-100 bg-white p-4 text-sm font-medium shadow-soft">
             <c:choose>
               <c:when test="${empty sessionScope.userEmail}">
-                <a href="home.jsp" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+                <a href="${homePageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                   Home
                 </a>
                 <a href="${searchPageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'search' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
@@ -172,7 +173,7 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
                 </a>
               </c:when>
               <c:when test="${sessionScope.role eq 'ADMIN'}">
-                <a href="home.jsp" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+                <a href="${homePageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                   Home
                 </a>
                 <a href="${adminPanelPageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'admin' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
@@ -183,7 +184,7 @@ request.setAttribute("cartCount", Integer.valueOf(cartCount));
                 </a>
               </c:when>
               <c:when test="${sessionScope.role eq 'USER'}">
-                <a href="home.jsp" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
+                <a href="${homePageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'home' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">
                   Home
                 </a>
                 <a href="${searchPageUrl}" class="block rounded-lg px-2 py-1 transition duration-200 ${param.active eq 'search' ? 'text-ink opacity-100' : 'opacity-70 hover:text-teal hover:text-orange-500 hover:opacity-100'}">

@@ -10,6 +10,7 @@
   }
 %>
 <c:url var="adminLoginUrl" value="/admin/login" />
+<c:url var="homePageUrl" value="/home.jsp" />
 <!doctype html>
 <html lang="en">
 <head>
@@ -98,7 +99,7 @@
             </form>
 
             <p class="mt-6 text-center text-sm text-slate-600">
-              <a href="home.jsp" class="font-semibold text-orange-600 transition hover:text-orange-700">Back to Home</a>
+              <a href="${homePageUrl}" class="font-semibold text-orange-600 transition hover:text-orange-700">Back to Home</a>
             </p>
           </div>
         </div>
