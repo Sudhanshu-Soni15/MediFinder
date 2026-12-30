@@ -193,6 +193,9 @@ request.setAttribute("loginEmail", email);
               Don't have an account?
               <a href="signup.jsp" class="font-semibold text-orange-600 transition hover:text-orange-700">Sign up</a>
             </p>
+            <p class="mt-3 text-center text-xs leading-5 text-slate-500">
+              Forgot your pharmacy password? Contact the MediFinder administrator for a manual reset.
+            </p>
           </div>
 
           <section aria-labelledby="demoAccessHeading" class="glass w-full max-w-2xl rounded-3xl p-5 shadow-soft sm:p-6">
