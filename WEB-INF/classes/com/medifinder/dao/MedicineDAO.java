@@ -297,7 +297,7 @@ if (availability) {
                         int medicineId = resultSet.getInt("medicine_id");
                         int stock = resultSet.getInt("stock");
 
-                        if (price != null && (bestPrice == null || price.compareTo(bestPrice) < 0)) {
+                        if (stock > 0 && price != null && (bestPrice == null || price.compareTo(bestPrice) < 0)) {
                             bestPrice = price;
                         }
 
@@ -328,7 +328,8 @@ if (availability) {
                     pharmacy.put("available", Boolean.valueOf(row.stock > 0));
                     pharmacy.put(
                             "bestPrice",
-                            Boolean.valueOf(row.price != null && bestPrice != null && row.price.compareTo(bestPrice) == 0));
+                            Boolean.valueOf(row.stock > 0 && row.price != null && bestPrice != null
+                                    && row.price.compareTo(bestPrice) == 0));
                     pharmacies.add(pharmacy);
                 }
             }
@@ -668,7 +669,8 @@ public void reduceStock(List<Map<String, String>> orderItems) {
                 + "COUNT(*) FILTER (WHERE " + pharmacyListingCondition + ") AS total_listings, "
                 + "COUNT(*) FILTER (WHERE " + pharmacyListingCondition + " AND COALESCE(m.stock, 0) > 0) "
                 + "AS in_stock_listings, "
-                + "MIN(m.price) FILTER (WHERE m.price IS NOT NULL AND " + pharmacyListingCondition + ") AS lowest_price, "
+                + "MIN(m.price) FILTER (WHERE m.price IS NOT NULL AND COALESCE(m.stock, 0) > 0 AND "
+                + pharmacyListingCondition + ") AS lowest_price, "
                 + "MAX(m.price) FILTER (WHERE m.price IS NOT NULL AND " + pharmacyListingCondition + ") AS highest_price, "
                 + avgDistanceExpr
                 + "MAX(NULLIF(TRIM(m.manufacturer), '')) AS manufacturer, "
