@@ -517,9 +517,9 @@ if (medicines == null) {
               );
             },
             {
-              enableHighAccuracy: false,
-              timeout: 10000,
-              maximumAge: 300000,
+              enableHighAccuracy: true,
+              timeout: 15000,
+              maximumAge: 0,
             }
           );
         });
