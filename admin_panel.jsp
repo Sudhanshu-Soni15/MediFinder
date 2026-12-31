@@ -145,44 +145,40 @@
               </div>
             </c:if>
 
-            <div class="mt-10 grid gap-8 lg:grid-cols-2">
+            <div class="mt-10 grid items-start gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.2fr)] xl:gap-8">
               <!-- Users table -->
-              <div class="glass rounded-3xl p-5 shadow-soft sm:p-6">
+              <div class="glass min-w-0 rounded-3xl p-5 shadow-soft sm:p-6">
                 <div class="flex items-end justify-between gap-4">
                   <div>
                     <h2 class="text-xl font-bold text-ink">Users</h2>
-                    <p class="mt-1 text-sm text-slate-600">All registered users from `users` table.</p>
+                    <p class="mt-1 text-sm text-slate-600">All registered customer and user accounts.</p>
                   </div>
                 </div>
 
-                <div class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white/80">
+                <div class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white">
                   <div class="overflow-x-auto">
-                    <table class="min-w-full text-left text-sm">
-                      <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-600">
+                    <table class="min-w-full text-left text-[13px]">
+                      <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                         <tr>
-                          <th class="px-4 py-3">ID</th>
-                          <th class="px-4 py-3">Name</th>
-                          <th class="px-4 py-3">Email</th>
-                          <th class="px-4 py-3">Phone</th>
-                          <th class="px-4 py-3">Role</th>
-                          <th class="px-4 py-3">Lat</th>
-                          <th class="px-4 py-3">Lng</th>
-                          <th class="px-4 py-3">Actions</th>
+                          <th class="px-3 py-3 whitespace-nowrap">ID</th>
+                          <th class="px-3 py-3">Name</th>
+                          <th class="px-3 py-3">Email</th>
+                          <th class="px-3 py-3 whitespace-nowrap">Phone</th>
+                          <th class="px-3 py-3 whitespace-nowrap">Role</th>
+                          <th class="px-3 py-3 text-right whitespace-nowrap">Actions</th>
                         </tr>
                       </thead>
-                      <tbody class="divide-y divide-slate-200">
+                      <tbody class="divide-y divide-slate-100">
                         <c:forEach var="u" items="${users}">
-                          <tr class="hover:bg-orange-50/50">
-                            <td class="px-4 py-3 mono text-slate-700"><c:out value="${u.user_id}" /></td>
-                            <td class="px-4 py-3 font-semibold text-ink"><c:out value="${u.name}" /></td>
-                            <td class="px-4 py-3 text-slate-700"><c:out value="${u.email}" /></td>
-                            <td class="px-4 py-3 text-slate-700"><c:out value="${u.phone}" /></td>
-                            <td class="px-4 py-3"><span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700"><c:out value="${u.role}" /></span></td>
-                            <td class="px-4 py-3 mono text-slate-700"><c:out value="${u.latitude}" /></td>
-                            <td class="px-4 py-3 mono text-slate-700"><c:out value="${u.longitude}" /></td>
-                            <td class="px-4 py-3">
-                              <button type="button" data-delete-type="User" data-delete-param="deleteUserId" data-delete-id="<c:out value='${u.user_id}' />" data-delete-name="<c:out value='${u.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                          <tr class="align-middle transition hover:bg-orange-50/40">
+                            <td class="px-3 py-3 mono whitespace-nowrap text-slate-500"><c:out value="${u.user_id}" /></td>
+                            <td class="px-3 py-3 font-semibold text-ink"><c:out value="${u.name}" /></td>
+                            <td class="px-3 py-3 break-all text-slate-700"><c:out value="${u.email}" /></td>
+                            <td class="px-3 py-3 whitespace-nowrap text-slate-700"><c:out value="${u.phone}" /></td>
+                            <td class="px-3 py-3 whitespace-nowrap"><span class="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"><c:out value="${u.role}" /></span></td>
+                            <td class="px-3 py-3 text-right whitespace-nowrap">
+                              <button type="button" data-delete-type="User" data-delete-param="deleteUserId" data-delete-id="<c:out value='${u.user_id}' />" data-delete-name="<c:out value='${u.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
+                                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                   <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                                   <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -195,7 +191,7 @@
                         </c:forEach>
                         <c:if test="${empty users}">
                           <tr>
-                            <td class="px-4 py-6 text-center text-slate-500" colspan="8">No users found.</td>
+                            <td class="px-4 py-6 text-center text-slate-500" colspan="6">No users found.</td>
                           </tr>
                         </c:if>
                       </tbody>
@@ -205,68 +201,85 @@
               </div>
 
               <!-- Pharmacies + medicines -->
-              <div class="glass rounded-3xl p-5 shadow-soft sm:p-6">
+              <div class="glass min-w-0 rounded-3xl p-5 shadow-soft sm:p-6">
                 <h2 class="text-xl font-bold text-ink">Pharmacies & Medicines</h2>
-                <p class="mt-1 text-sm text-slate-600">All pharmacies with their medicines from `medicines` table.</p>
+                <p class="mt-1 text-sm text-slate-600">All registered pharmacies and their listed medicines.</p>
 
-                <div class="mt-5 space-y-4">
+                <div class="mt-5 space-y-5">
                   <c:forEach var="p" items="${pharmacies}">
-                    <div class="rounded-3xl border border-slate-200 bg-white/80 p-5">
-                      <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                        <div>
-                          <p class="text-lg font-bold text-ink"><c:out value="${p.name}" /></p>
-                          <p class="mt-1 text-sm text-slate-600"><c:out value="${p.address}" /></p>
-                          <div class="mt-3 flex flex-wrap gap-2 text-xs text-slate-700">
-                            <span class="rounded-full bg-slate-100 px-3 py-1 mono"><c:out value="${p.email}" /></span>
-                            <span class="rounded-full bg-slate-100 px-3 py-1">Phone: <c:out value="${p.phone}" /></span>
-                            <span class="rounded-full bg-slate-100 px-3 py-1 mono">Lat: <c:out value="${p.latitude}" /></span>
-                            <span class="rounded-full bg-slate-100 px-3 py-1 mono">Lng: <c:out value="${p.longitude}" /></span>
-                          </div>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2 self-start sm:shrink-0">
-                          <button type="button" data-reset-pharmacy-id="<c:out value='${p.pharmacy_id}' />" data-reset-pharmacy-name="<c:out value='${p.name}' />" onclick="openResetPasswordModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-700 transition hover:border-orange-300 hover:bg-orange-100">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                              <circle cx="8" cy="12" r="4" stroke="currentColor" stroke-width="1.8" />
-                              <path d="M12 12h9M18 12v3M21 12v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <!-- Pharmacy header (full width for readable name & address) -->
+                      <div>
+                        <h3 class="text-lg font-bold tracking-tight text-ink"><c:out value="${p.name}" /></h3>
+                        <p class="mt-1 text-sm leading-6 text-slate-600"><c:out value="${p.address}" /></p>
+
+                        <!-- Compact wrapping contact & location metadata -->
+                        <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-700">
+                          <span class="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 mono break-all">
+                            <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                              <rect x="3" y="5" width="18" height="14" rx="2" />
+                              <path d="m3 7 9 6 9-6" />
                             </svg>
-                            Reset Password
-                          </button>
-                          <button type="button" data-delete-type="Pharmacy" data-delete-param="deletePharmacyId" data-delete-id="<c:out value='${p.pharmacy_id}' />" data-delete-name="<c:out value='${p.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                              <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                              <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                              <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                            <c:out value="${p.email}" />
+                          </span>
+                          <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 whitespace-nowrap">
+                            <svg class="h-3.5 w-3.5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                              <path stroke-linecap="round" stroke-linejoin="round" d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.2-1.2a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7A2 2 0 0 1 22 16.9Z" />
                             </svg>
-                            Delete Pharmacy
-                          </button>
+                            <c:out value="${p.phone}" />
+                          </span>
+                          <c:if test="${not empty p.latitude and not empty p.longitude}">
+                            <span class="inline-flex items-center rounded-lg border border-slate-100 bg-slate-50/70 px-2.5 py-1 mono text-[11px] text-slate-500 whitespace-nowrap">
+                              <c:out value="${p.latitude}" />, <c:out value="${p.longitude}" />
+                            </span>
+                          </c:if>
                         </div>
+                      </div>
+
+                      <!-- Dedicated action row -->
+                      <div class="mt-4 flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3.5">
+                        <button type="button" data-reset-pharmacy-id="<c:out value='${p.pharmacy_id}' />" data-reset-pharmacy-name="<c:out value='${p.name}' />" onclick="openResetPasswordModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 transition hover:border-amber-300 hover:bg-amber-100 sm:text-sm">
+                          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="8" cy="12" r="4" stroke="currentColor" stroke-width="1.8" />
+                            <path d="M12 12h9M18 12v3M21 12v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                          </svg>
+                          Reset Password
+                        </button>
+                        <button type="button" data-delete-type="Pharmacy" data-delete-param="deletePharmacyId" data-delete-id="<c:out value='${p.pharmacy_id}' />" data-delete-name="<c:out value='${p.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-600 transition hover:border-red-300 hover:bg-red-100 sm:text-sm">
+                          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                            <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                          </svg>
+                          Delete Pharmacy
+                        </button>
                       </div>
 
                       <c:set var="pEmail" value="${p.email}" />
                       <c:set var="meds" value="${pharmacyMedicines[pEmail]}" />
 
-                      <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200">
+                      <div class="mt-4 overflow-hidden rounded-xl border border-slate-200">
                         <div class="overflow-x-auto">
-                          <table class="min-w-full text-left text-sm bg-white">
-                            <thead class="bg-slate-50 text-xs uppercase tracking-wider text-slate-600">
+                          <table class="min-w-full bg-white text-left text-[13px]">
+                            <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
                               <tr>
-                                <th class="px-4 py-3">Medicine</th>
-                                <th class="px-4 py-3">Price</th>
-                                <th class="px-4 py-3">Stock</th>
-                                <th class="px-4 py-3">Rating</th>
-                                <th class="px-4 py-3">Actions</th>
+                                <th class="min-w-[10rem] px-3.5 py-2.5">Medicine</th>
+                                <th class="px-3 py-2.5 text-right whitespace-nowrap">Price</th>
+                                <th class="px-3 py-2.5 text-right whitespace-nowrap">Stock</th>
+                                <th class="px-3 py-2.5 text-right whitespace-nowrap">Rating</th>
+                                <th class="w-16 px-3.5 py-2.5 text-right whitespace-nowrap">Actions</th>
                               </tr>
                             </thead>
-                            <tbody class="divide-y divide-slate-200">
+                            <tbody class="divide-y divide-slate-100">
                               <c:forEach var="m" items="${meds}">
-                                <tr class="hover:bg-orange-50/50">
-                                  <td class="px-4 py-3 font-semibold text-ink"><c:out value="${m.name}" /></td>
-                                  <td class="px-4 py-3 mono text-slate-700"><c:out value="${m.price}" /></td>
-                                  <td class="px-4 py-3 mono text-slate-700"><c:out value="${m.stock}" /></td>
-                                  <td class="px-4 py-3 mono text-slate-700"><c:out value="${m.rating}" /></td>
-                                  <td class="px-4 py-3">
-                                    <button type="button" data-delete-type="Medicine" data-delete-param="deleteMedicineId" data-delete-id="<c:out value='${m.id}' />" data-delete-name="<c:out value='${m.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex items-center justify-center rounded-xl border border-red-200 bg-red-50 p-2 text-red-600 transition hover:border-red-300 hover:bg-red-100" title="Delete medicine" aria-label="Delete medicine">
+                                <tr class="align-middle transition hover:bg-orange-50/40">
+                                  <td class="px-3.5 py-2.5 font-semibold text-ink"><c:out value="${m.name}" /></td>
+                                  <td class="px-3 py-2.5 text-right mono tabular-nums whitespace-nowrap text-slate-700"><c:out value="${m.price}" /></td>
+                                  <td class="px-3 py-2.5 text-right mono tabular-nums whitespace-nowrap text-slate-700"><c:out value="${m.stock}" /></td>
+                                  <td class="px-3 py-2.5 text-right mono tabular-nums whitespace-nowrap text-slate-700"><c:out value="${m.rating}" /></td>
+                                  <td class="px-3.5 py-2.5 text-right whitespace-nowrap">
+                                    <button type="button" data-delete-type="Medicine" data-delete-param="deleteMedicineId" data-delete-id="<c:out value='${m.id}' />" data-delete-name="<c:out value='${m.name}' />" onclick="openDeleteModalFromTrigger(this); return false;" class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition hover:border-red-300 hover:bg-red-100" title="Delete medicine" aria-label="Delete medicine">
                                       <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                         <path d="M3 6h18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                                         <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -286,7 +299,7 @@
                           </table>
                         </div>
                       </div>
-                    </div>
+                    </article>
                   </c:forEach>
 
                   <c:if test="${empty pharmacies}">
